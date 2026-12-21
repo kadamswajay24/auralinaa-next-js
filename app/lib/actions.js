@@ -178,7 +178,7 @@ async function removeUploadedImage(imagePath) {
   ];
   for (const dir of dirs) {
     try {
-      await fs.promises.unlink(path.join(dir, filename));
+      await fs.promises.unlink(path.join(/*turbopackIgnore: true*/ dir, filename));
       return;
     } catch (err) {
       if (err.code !== 'ENOENT') console.error('Failed to remove uploaded image:', err);

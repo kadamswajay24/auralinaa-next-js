@@ -14,8 +14,8 @@ const CONTENT_TYPES = {
 };
 
 const UPLOAD_DIRS = [
-  () => path.join(process.cwd(), 'uploads'),
-  () => path.join(process.cwd(), 'public', 'uploads'),
+  path.join(process.cwd(), 'uploads'),
+  path.join(process.cwd(), 'public', 'uploads'),
 ];
 
 export async function GET(_request, { params }) {
@@ -32,7 +32,7 @@ export async function GET(_request, { params }) {
 
   for (const dir of UPLOAD_DIRS) {
     try {
-      const data = await fs.readFile(path.join(dir(), filename));
+      const data = await fs.readFile(path.join(/*turbopackIgnore: true*/ dir, filename));
       return new Response(data, {
         headers: {
           'Content-Type': contentType,
