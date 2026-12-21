@@ -1,23 +1,144 @@
 'use client';
 
-import { useActionState, useEffect, useSyncExternalStore } from 'react';
+import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { CircleAlert, Loader2, PackageCheck } from 'lucide-react';
+import { CircleAlert, Loader2, LocateFixed, MapPin, PackageCheck } from 'lucide-react';
 import { createOrder } from '@/app/lib/actions';
 import { clearCart, getServerCart, readCart, subscribeCart } from '@/lib/cart';
 
 const inputClassName = 'w-full px-4 py-3 rounded-lg border border-ink-900/15 bg-white text-ink-900 placeholder:text-ink-400 outline-none transition-colors focus:border-coral focus:ring-2 focus:ring-coral/25';
 const labelClassName = 'block text-sm font-medium text-ink-600 mb-1.5';
 
+function applyNominatimResult(result, setters) {
+  const address = result.address || {};
+  const streetParts = [
+    address.house_number,
+    address.road,
+    address.suburb || address.neighbourhood || address.quarter,
+  ].filter(Boolean);
+  const street = streetParts.join(' ');
+  setters.setAddress(
+    street.length >= 10
+      ? street
+      : (result.display_name || '').split(',').map((part) => part.trim()).filter(Boolean).slice(0, 4).join(', ')
+  );
+  setters.setCity(
+    address.city || address.town || address.village || address.municipality ||
+    address.county || address.state_district || ''
+  );
+  const pinMatch = (address.postcode || '').match(/\d{6}/);
+  setters.setPincode(pinMatch ? pinMatch[0] : '');
+}
+
 export default function CheckoutForm({ userName, userEmail }) {
   const cart = useSyncExternalStore(subscribeCart, readCart, getServerCart);
   const [state, formAction, isPending] = useActionState(createOrder, null);
+
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [detecting, setDetecting] = useState(false);
+  const [locationError, setLocationError] = useState(null);
+  const searchTimer = useRef(null);
+  const abortController = useRef(null);
 
   useEffect(() => {
     if (state?.orderId) {
       clearCart();
     }
   }, [state]);
+
+  function handleAddressChange(event) {
+    const value = event.target.value;
+    setAddress(value);
+    setSuggestions([]);
+    setLocationError(null);
+
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    if (abortController.current) abortController.current.abort();
+
+    if (value.trim().length < 4) {
+      setSearching(false);
+      return;
+    }
+
+    setSearching(true);
+    searchTimer.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortController.current = controller;
+      try {
+        const params = new URLSearchParams({
+          format: 'jsonv2',
+          addressdetails: '1',
+          limit: '5',
+          countrycodes: 'in',
+          q: value.trim(),
+        });
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) throw new Error('Address search failed');
+        const results = await response.json();
+        setSuggestions(Array.isArray(results) ? results : []);
+      } catch {
+        // Manual entry remains available if suggestions are unavailable.
+        setSuggestions([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 450);
+  }
+
+  function selectSuggestion(result) {
+    applyNominatimResult(result, { setAddress, setCity, setPincode });
+    setSuggestions([]);
+    setLocationError(null);
+  }
+
+  async function detectLocation() {
+    setLocationError(null);
+    if (!navigator.geolocation) {
+      setLocationError('Location detection is not supported by this browser. Please type your address.');
+      return;
+    }
+
+    setDetecting(true);
+    try {
+      const position = await new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+        });
+      });
+      const params = new URLSearchParams({
+        format: 'jsonv2',
+        addressdetails: '1',
+        lat: String(position.coords.latitude),
+        lon: String(position.coords.longitude),
+      });
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error('Reverse geocode failed');
+      const result = await response.json();
+      if (result?.address?.country_code && result.address.country_code !== 'in') {
+        setLocationError('Detected location is outside India. Please type your delivery address.');
+        return;
+      }
+      applyNominatimResult(result, { setAddress, setCity, setPincode });
+    } catch (error) {
+      setLocationError(
+        error?.code === 1
+          ? 'Location permission denied. Please type your address instead.'
+          : 'Could not detect your location. Please type your address instead.'
+      );
+    } finally {
+      setDetecting(false);
+    }
+  }
 
   if (state?.orderId) {
     return (
@@ -59,7 +180,18 @@ export default function CheckoutForm({ userName, userEmail }) {
       <input type="hidden" name="items" value={JSON.stringify(cart.map((item) => ({ id: item.id, quantity: item.quantity })))} />
 
       <div className="bg-white rounded-2xl border border-ink-900/10 p-6 space-y-4">
-        <h2 className="text-lg font-medium text-ink-900">Delivery details</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-medium text-ink-900">Delivery details</h2>
+          <button
+            type="button"
+            onClick={detectLocation}
+            disabled={detecting}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink-900/15 text-sm font-medium text-ink-600 hover:bg-ink-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {detecting ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />}
+            {detecting ? 'Detecting…' : 'Use my location'}
+          </button>
+        </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
@@ -77,19 +209,73 @@ export default function CheckoutForm({ userName, userEmail }) {
           <input id="email" name="email" type="email" autoComplete="email" required defaultValue={userEmail} className={inputClassName} placeholder="you@example.com" />
         </div>
 
-        <div>
-          <label htmlFor="address" className={labelClassName}>Delivery address</label>
-          <textarea id="address" name="address" rows={3} required minLength={10} className={inputClassName} placeholder="House / flat number, street, landmark" />
+        <div
+          className="relative"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setSuggestions([]);
+            }
+          }}
+        >
+          <label htmlFor="address" className={`${labelClassName} flex items-center justify-between`}>
+            <span>Delivery address</span>
+            {searching && <span className="text-xs font-normal text-ink-400">Searching…</span>}
+          </label>
+          <textarea
+            id="address"
+            name="address"
+            rows={3}
+            required
+            minLength={10}
+            value={address}
+            onChange={handleAddressChange}
+            className={inputClassName}
+            placeholder="House / flat number, street, landmark — start typing for suggestions"
+            autoComplete="street-address"
+          />
+          {suggestions.length > 0 && (
+            <ul className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto bg-white border border-ink-900/10 rounded-lg shadow-lg">
+              {suggestions.map((result) => {
+                const parts = (result.display_name || '').split(',').map((part) => part.trim());
+                return (
+                  <li key={result.place_id ?? result.osm_id}>
+                    <button
+                      type="button"
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        selectSuggestion(result);
+                      }}
+                      onClick={() => selectSuggestion(result)}
+                      className="w-full flex gap-2 px-3 py-2 text-left hover:bg-ink-50 transition-colors"
+                    >
+                      <MapPin size={16} className="mt-0.5 shrink-0 text-ink-400" />
+                      <span>
+                        <span className="block text-sm text-ink-900 leading-snug">{parts.slice(0, 2).join(', ')}</span>
+                        <span className="block text-xs text-ink-400 leading-snug">{parts.slice(2).join(', ')}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
+
+        {locationError && (
+          <p className="flex items-center gap-2 text-sm text-red-600" role="alert">
+            <CircleAlert size={16} className="shrink-0" />
+            {locationError}
+          </p>
+        )}
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="city" className={labelClassName}>City</label>
-            <input id="city" name="city" type="text" autoComplete="address-level2" required className={inputClassName} placeholder="City" />
+            <input id="city" name="city" type="text" autoComplete="address-level2" required value={city} onChange={(event) => setCity(event.target.value)} className={inputClassName} placeholder="City" />
           </div>
           <div>
             <label htmlFor="pincode" className={labelClassName}>Pincode</label>
-            <input id="pincode" name="pincode" type="text" inputMode="numeric" autoComplete="postal-code" required maxLength={6} className={inputClassName} placeholder="400001" />
+            <input id="pincode" name="pincode" type="text" inputMode="numeric" autoComplete="postal-code" required maxLength={6} value={pincode} onChange={(event) => setPincode(event.target.value.replace(/[^\d]/g, ''))} className={inputClassName} placeholder="400001" />
           </div>
         </div>
       </div>

@@ -11,7 +11,7 @@ The larger product idea is to give customers a clear place to discover seafood a
 - A landing page with sections for the brand story, offerings, sustainability messaging, catalog, and contact information.
 - A seafood catalog populated from MongoDB. Each product can include its name, category, description, price, unit, stock quantity, certification label, icon, and optional image.
 - Stock availability is displayed from the stored product quantity. Product information is managed by administrators rather than checked against a live supplier or inventory system.
-- A browser cart (local storage) and guest-capable checkout for cash on delivery. Placing an order re-validates prices and stock on the server, decrements stock, and stores an order snapshot; cancelling an order in admin restocks its items.
+- A browser cart (local storage) and guest-capable checkout for cash on delivery, with OpenStreetMap/Nominatim address suggestions and browser geolocation (“Use my location”) to fill address, city, and pincode. Placing an order re-validates prices and stock on the server, decrements stock, and stores an order snapshot; cancelling an order in admin restocks its items.
 - Registration and credential-based sign-in for customer accounts.
 
 ### Administration

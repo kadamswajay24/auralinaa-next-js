@@ -20,7 +20,7 @@ const productionOnlyHeaders = process.env.NODE_ENV === 'production'
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https://images.unsplash.com",
           "font-src 'self' data:",
-          "connect-src 'self'",
+          "connect-src 'self' https://nominatim.openstreetmap.org",
           "object-src 'none'",
           "base-uri 'self'",
           "frame-ancestors 'none'",
