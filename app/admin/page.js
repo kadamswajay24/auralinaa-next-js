@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { requireAdminUser } from '@/lib/session';
 import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import Product from '@/models/Product';
@@ -5,6 +7,8 @@ import Product from '@/models/Product';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboard() {
+  if (!(await requireAdminUser())) redirect('/login');
+
   await dbConnect();
   const userCount = await User.countDocuments();
   const productCount = await Product.countDocuments();

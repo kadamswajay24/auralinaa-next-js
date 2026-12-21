@@ -191,6 +191,10 @@ export default function HomePage({ user, products }) {
           <h2 className="font-dancing text-center text-5xl text-dark-blue mb-4">Our Premium Selection</h2>
           <p className="text-center text-gray-600 mb-16 max-w-2xl mx-auto">Explore our range of sustainably sourced seafood, delivered fresh to your doorstep.</p>
           
+          {products.length === 0 && (
+            <p className="text-center text-gray-500 -mt-8 mb-4">Our catalog is being updated — please check back soon.</p>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {products.map((product) => (
               <div key={product.id} className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 border border-gray-100 group">

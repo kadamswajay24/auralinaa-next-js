@@ -1,8 +1,10 @@
 'use server';
 
-import { auth, signIn, signOut } from '@/auth';
+import { signIn, signOut } from '@/auth';
 import { AuthError } from 'next-auth';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
+import { getCurrentUser, requireAdminUser } from '@/lib/session';
 import User, { findUserByEmail, normalizeEmail, verifyPassword } from '@/models/User';
 import Product from '@/models/Product';
 import { revalidatePath } from 'next/cache';
@@ -14,15 +16,20 @@ import { randomUUID } from 'crypto';
 const SUPER_ADMIN_EMAIL = 'admin@auralinaa.com';
 
 // Server actions are directly callable endpoints, so every privileged
-// action must check the session itself -- middleware alone is not enough.
+// action must check authorization itself -- middleware alone is not enough.
+// Roles/emails are re-read from the database (see lib/session.js) so a
+// demoted admin loses access immediately instead of at token expiry.
 async function requireAdmin() {
-  const session = await auth();
-  return session?.user?.role === 'admin' ? session : null;
+  return requireAdminUser();
 }
 
 async function requireSuperAdmin() {
-  const session = await auth();
-  return session?.user?.email === SUPER_ADMIN_EMAIL ? session : null;
+  const user = await getCurrentUser();
+  return user?.email === SUPER_ADMIN_EMAIL ? user : null;
+}
+
+function isValidId(id) {
+  return typeof id === 'string' && mongoose.isValidObjectId(id);
 }
 
 // --- Input validation (never trust client-side constraints) ---
@@ -206,6 +213,9 @@ export async function deleteProduct(id) {
     if (!(await requireAdmin())) {
       throw new Error('Access denied.');
     }
+    if (!isValidId(id)) {
+      throw new Error('Product not found.');
+    }
 
     await dbConnect();
     const existing = await Product.findById(id).lean();
@@ -224,9 +234,12 @@ export async function toggleProductStock(id, inStock) {
     if (!(await requireAdmin())) {
       throw new Error('Access denied.');
     }
+    if (!isValidId(id)) {
+      throw new Error('Product not found.');
+    }
 
     await dbConnect();
-    await Product.findByIdAndUpdate(id, { inStock });
+    await Product.findByIdAndUpdate(id, { inStock: Boolean(inStock) });
     revalidatePath('/admin/products');
     revalidatePath('/');
   } catch (error) {
@@ -243,6 +256,7 @@ export async function updateProduct(id, prevState, formData) {
 
     const parsed = parseProductForm(formData);
     if (parsed.error) return { message: parsed.error };
+    if (!isValidId(id)) return { message: 'Product not found.' };
 
     await dbConnect();
 
@@ -393,12 +407,12 @@ export async function createUserByAdmin(prevState, formData) {
   const requestedRole = formData.get('role') || 'user';
 
   try {
-    const session = await requireAdmin();
-    if (!session) {
+    const user = await requireAdmin();
+    if (!user) {
       return { error: 'Access denied. Admin privileges required.' };
     }
 
-    const isSuperAdmin = session.user.email === SUPER_ADMIN_EMAIL;
+    const isSuperAdmin = user.email === SUPER_ADMIN_EMAIL;
 
     // Only Super Admin can create Admin accounts; anything else is a User
     const role = requestedRole === 'admin' ? 'admin' : 'user';
@@ -430,11 +444,15 @@ export async function createUserByAdmin(prevState, formData) {
 
 export async function toggleUserRole(userId, currentRole) {
   try {
-    const session = await requireSuperAdmin();
-    if (!session) {
+    const user = await requireSuperAdmin();
+    if (!user) {
       return { error: 'Only the Super Admin (admin@auralinaa.com) can change user roles.' };
     }
-    const currentUserEmail = session.user.email;
+    const currentUserEmail = user.email;
+
+    if (!isValidId(userId)) {
+      return { error: 'User not found in database.' };
+    }
 
     await dbConnect();
 
@@ -444,12 +462,12 @@ export async function toggleUserRole(userId, currentRole) {
     }
 
     // Prevent demoting self
-    if (targetUser.email === currentUserEmail) {
+    if (normalizeEmail(targetUser.email) === currentUserEmail) {
       return { error: 'You cannot demote your own account.' };
     }
 
     // Prevent demoting Super Admin
-    if (targetUser.email === SUPER_ADMIN_EMAIL) {
+    if (normalizeEmail(targetUser.email) === SUPER_ADMIN_EMAIL) {
       return { error: 'Super Admin account role cannot be changed.' };
     }
 
@@ -465,11 +483,15 @@ export async function toggleUserRole(userId, currentRole) {
 
 export async function deleteUser(userId) {
   try {
-    const session = await requireAdmin();
-    if (!session) {
+    const user = await requireAdmin();
+    if (!user) {
       return { error: 'Access denied. Admin privileges required.' };
     }
-    const currentUserEmail = session.user.email;
+    const currentUserEmail = user.email;
+
+    if (!isValidId(userId)) {
+      return { error: 'User not found in database.' };
+    }
 
     await dbConnect();
 
@@ -479,12 +501,12 @@ export async function deleteUser(userId) {
     }
 
     // Prevent self deletion
-    if (targetUser.email === currentUserEmail) {
+    if (normalizeEmail(targetUser.email) === currentUserEmail) {
       return { error: 'You cannot delete your own account.' };
     }
 
     // Prevent deleting Super Admin
-    if (targetUser.email === SUPER_ADMIN_EMAIL) {
+    if (normalizeEmail(targetUser.email) === SUPER_ADMIN_EMAIL) {
       return { error: 'Super Admin account cannot be deleted.' };
     }
 

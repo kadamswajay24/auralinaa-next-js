@@ -1,6 +1,7 @@
 import dbConnect from '@/lib/db';
 import User from '@/models/User';
-import { auth } from '@/auth';
+import { redirect } from 'next/navigation';
+import { requireAdminUser } from '@/lib/session';
 import AddUserModal from './AddUserModal';
 import UserActions from './UserActions';
 
@@ -9,8 +10,9 @@ export const dynamic = 'force-dynamic';
 const SUPER_ADMIN_EMAIL = 'admin@auralinaa.com';
 
 export default async function AdminUsersPage() {
-  const session = await auth();
-  const currentUserEmail = session?.user?.email;
+  const currentUser = await requireAdminUser();
+  if (!currentUser) redirect('/login');
+  const currentUserEmail = currentUser.email;
   const isSuperAdmin = currentUserEmail === SUPER_ADMIN_EMAIL;
 
   await dbConnect();

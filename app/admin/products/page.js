@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import { redirect } from 'next/navigation';
+import { requireAdminUser } from '@/lib/session';
 import dbConnect from '@/lib/db';
 import Product from '@/models/Product';
 import { toggleProductStock } from '@/app/lib/actions';
@@ -8,6 +10,7 @@ import DeleteProductButton from './DeleteProductButton';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminProductsPage() {
+  if (!(await requireAdminUser())) redirect('/login');
 
   await dbConnect();
   const productsRaw = await Product.find({}).sort({ createdAt: -1 }).lean();
