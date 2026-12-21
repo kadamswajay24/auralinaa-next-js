@@ -61,6 +61,25 @@ export default async function AdminLayout({ children }) {
 
       {/* Main Content */}
       <main className="flex-1 md:ml-64 min-h-screen">
+        {/* Mobile navigation (sidebar is desktop-only) */}
+        <div className="md:hidden sticky top-0 z-30 bg-navy text-white">
+          <div className="px-4 py-3 flex items-center justify-between">
+            <span className="font-semibold">{session?.user?.name || 'Admin'}</span>
+            <form action={handleSignOut}>
+              <button className="bg-white/10 hover:bg-white/20 rounded-lg px-3 py-1.5 text-sm flex items-center space-x-2">
+                <i className="fas fa-sign-out-alt"></i>
+                <span>Sign Out</span>
+              </button>
+            </form>
+          </div>
+          <nav className="flex gap-2 overflow-x-auto px-4 pb-3 text-sm">
+            <Link href="/admin" className="bg-white/10 px-3 py-1.5 rounded-lg whitespace-nowrap">Dashboard</Link>
+            <Link href="/admin/products" className="bg-white/10 px-3 py-1.5 rounded-lg whitespace-nowrap">Products</Link>
+            <Link href="/admin/orders" className="bg-white/10 px-3 py-1.5 rounded-lg whitespace-nowrap">Orders</Link>
+            <Link href="/admin/users" className="bg-white/10 px-3 py-1.5 rounded-lg whitespace-nowrap">Users</Link>
+          </nav>
+        </div>
+
         <div className="p-8">
             {children}
         </div>

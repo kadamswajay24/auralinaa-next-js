@@ -242,7 +242,7 @@ export default function HomePage({ user, products }) {
                     <span className="text-xs font-medium bg-blue-50 text-blue-700 px-3 py-1 rounded-full">
                       {product.certification}
                     </span>
-                    <button className="text-sm font-semibold text-coral hover:text-coral-dark transition-colors">
+                    <button disabled title="Ordering is not available yet" className="text-sm font-semibold text-coral opacity-50 cursor-not-allowed">
                       Add to Cart <i className="fas fa-arrow-right ml-1"></i>
                     </button>
                   </div>

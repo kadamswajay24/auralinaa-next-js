@@ -162,7 +162,7 @@ async function saveProductImage(imageFile) {
   if (!extension) return { error: 'Only JPG, PNG, WebP, AVIF or GIF images are allowed.' };
 
   const filename = `${randomUUID()}.${extension}`;
-  const uploadDir = path.join(process.cwd(), 'public', 'uploads');
+  const uploadDir = path.join(process.cwd(), 'uploads');
   await fs.promises.mkdir(uploadDir, { recursive: true });
   await fs.promises.writeFile(path.join(uploadDir, filename), buffer);
   return { path: `/uploads/${filename}` };
@@ -171,10 +171,18 @@ async function saveProductImage(imageFile) {
 async function removeUploadedImage(imagePath) {
   if (!imagePath || !imagePath.startsWith('/uploads/')) return;
   const filename = path.basename(imagePath);
-  try {
-    await fs.promises.unlink(path.join(process.cwd(), 'public', 'uploads', filename));
-  } catch (err) {
-    if (err.code !== 'ENOENT') console.error('Failed to remove uploaded image:', err);
+  // New uploads live in uploads/; legacy ones are in public/uploads/
+  const dirs = [
+    path.join(process.cwd(), 'uploads'),
+    path.join(process.cwd(), 'public', 'uploads'),
+  ];
+  for (const dir of dirs) {
+    try {
+      await fs.promises.unlink(path.join(dir, filename));
+      return;
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.error('Failed to remove uploaded image:', err);
+    }
   }
 }
 
@@ -226,25 +234,6 @@ export async function deleteProduct(id) {
   } catch (error) {
     console.error('Error deleting product:', error);
     throw new Error('Failed to delete product.');
-  }
-}
-
-export async function toggleProductStock(id, inStock) {
-  try {
-    if (!(await requireAdmin())) {
-      throw new Error('Access denied.');
-    }
-    if (!isValidId(id)) {
-      throw new Error('Product not found.');
-    }
-
-    await dbConnect();
-    await Product.findByIdAndUpdate(id, { inStock: Boolean(inStock) });
-    revalidatePath('/admin/products');
-    revalidatePath('/');
-  } catch (error) {
-    console.error('Error updating stock:', error);
-    throw new Error('Failed to update stock.');
   }
 }
 

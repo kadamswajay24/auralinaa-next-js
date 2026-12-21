@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { requireAdminUser } from '@/lib/session';
 import dbConnect from '@/lib/db';
 import Product from '@/models/Product';
-import { toggleProductStock } from '@/app/lib/actions';
 import DeleteProductButton from './DeleteProductButton';
 
 export const dynamic = 'force-dynamic';

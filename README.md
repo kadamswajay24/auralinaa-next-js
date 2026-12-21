@@ -27,7 +27,7 @@ Users with the `admin` role can access `/admin`. The admin area includes:
 This repository is an early-stage storefront foundation, not a finished online shop:
 
 - “Add to Cart” is a visual button only. There is no cart state, order submission, checkout, payment processing, shipping workflow, or order database model.
-- The Orders page does not display persisted orders. Dashboard order and revenue numbers are hard-coded placeholders.
+- The Orders page does not display persisted orders; there are no order or revenue metrics.
 - There is no operational traceability ledger, supplier integration, catch-origin record, certification verification, or reporting workflow. Product certification labels are entered as catalog data.
 - There is no customer profile, account recovery, or complete account-security workflow.
 - The landing-page story and impact statistics are static content and should be verified and updated by the business before being treated as factual reporting.
@@ -90,23 +90,23 @@ node scripts/set-admin.js
 To insert the sample seafood catalog:
 
 ```bash
-node scripts/seed-products.js
+node scripts/seed-products.js --yes
 ```
 
-> **Destructive operation:** `seed-products.js` deletes all existing Product documents before inserting the demo catalog. Do not run it against a database containing catalog data you need unless you have made a backup.
+> **Destructive operation:** `seed-products.js` deletes all existing Product documents before inserting the demo catalog and refuses to run without the `--yes` flag. Do not run it against a database containing catalog data you need unless you have made a backup.
 
 ## Images and uploaded files
 
 The landing-page hero and story images are hosted by Unsplash. They are configured to load directly in the visitor's browser rather than through Next.js's server-side image optimizer, so those two images require browser access to `images.unsplash.com`. The logo and product uploads are served from the app's `public/` directory.
 
-Product image uploads are currently written to `public/uploads` on the application server, and MongoDB stores the resulting URL path. This is suitable for local development but is not durable shared storage for many production hosting environments: deploys may remove uploaded files, and separate app instances will not automatically share them. A production deployment should use persistent object storage or an image service and store stable image URLs.
+Product image uploads are written to an `uploads/` directory on the application server and served through the `/uploads/[filename]` route handler (legacy files in `public/uploads/` are served as a fallback), and MongoDB stores the resulting URL path. This is suitable for local development but is not durable shared storage for many production hosting environments: deploys may remove uploaded files, and separate app instances will not automatically share them. A production deployment should use persistent object storage or an image service and store stable image URLs.
 
 ## Data model overview
 
 - **Product** (`models/Product.js`): name, price, category, description, unit, image path, icon, certification label, stock state, and stock quantity. Mongoose timestamps record creation and update times.
 - **User** (`models/User.js`): name, unique email, password value, role (`user` or `admin`), and timestamps.
 
-There is currently no Order model. The sample catalog also lives in `scripts/seed-products.js`; `app/data/products.js` contains a sample data list but the public home page reads the actual catalog from MongoDB.
+There is currently no Order model. The sample catalog lives in `scripts/seed-products.js`; the public home page reads the actual catalog from MongoDB.
 
 ## Routes at a glance
 

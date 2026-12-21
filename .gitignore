@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# runtime product uploads (served by app/uploads/[filename]/route.js)
+/uploads

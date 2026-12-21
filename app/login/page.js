@@ -1,11 +1,9 @@
 'use client';
 
-import { Suspense, useActionState } from 'react';
+import { useActionState } from 'react';
 import { authenticate } from '@/app/lib/actions';
-import { useSearchParams } from 'next/navigation';
 
 function LoginForm() {
-  const searchParams = useSearchParams();
   const [errorMessage, formAction, isPending] = useActionState(
     authenticate,
     undefined
@@ -54,25 +52,6 @@ function LoginForm() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <input
-                id="remember-me"
-                name="remember-me"
-                type="checkbox"
-                className="w-4 h-4 text-coral border-white/20 rounded focus:ring-coral bg-white/10"
-              />
-              <label htmlFor="remember-me" className="ml-2 text-sm text-blue-200">
-                Remember me
-              </label>
-            </div>
-            <div className="text-sm">
-              <a href="#" className="font-medium text-coral hover:text-white transition-colors">
-                Forgot password?
-              </a>
-            </div>
-          </div>
-
           <div>
             <button
               type="submit"
@@ -107,9 +86,5 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-  return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-screen bg-navy text-white">Loading...</div>}>
-      <LoginForm />
-    </Suspense>
-  );
+  return <LoginForm />;
 }
