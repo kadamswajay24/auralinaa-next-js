@@ -21,7 +21,7 @@ Users with the `admin` role can access `/admin`. The admin area includes:
 - A dashboard showing user and product counts, order count, and revenue collected from delivered-and-paid COD orders.
 - Product creation, editing, and deletion, including image upload.
 - User account listing and management tools, with role actions restricted in the application.
-- COD order management: view orders and update order/payment status.
+- COD order management: view orders and update order/payment status through an enforced lifecycle (`pending → confirmed → delivered`, cancellation restocks items and is terminal; COD payment can only be marked paid after delivery). Every status/payment change is recorded in the order history with actor, timestamp, and optional note; cancelling or correcting a payment is an explicit transition, never a silent edit. Orders carry sequential numbers (`AUR-######`), and checkout is idempotent — retrying a submission with the same key returns the original order instead of duplicating stock decrements.
 
 ### Important limitations
 
@@ -105,7 +105,7 @@ Product image uploads are written to an `uploads/` directory on the application 
 
 - **Product** (`models/Product.js`): name, price, category, description, unit, image path, icon, certification label, stock state, and stock quantity. Mongoose timestamps record creation and update times.
 - **User** (`models/User.js`): name, unique email, bcrypt password hash (`select: false`), role (`user` or `admin`), and timestamps.
-- **Order** (`models/Order.js`): customer name/email/phone, structured delivery address (address lines, landmark, city, state, pincode, plus a composed `deliveryAddress` snapshot for legacy compatibility), item snapshots (product id, name, price, quantity, unit), total amount, payment method (`cod`), payment status (`unpaid`/`paid`), order status (`pending`/`confirmed`/`delivered`/`cancelled`), and timestamps.
+- **Order** (`models/Order.js`): sequential `orderNumber`, customer name/email/phone, structured delivery address (address lines, landmark, city, state, pincode, plus a composed `deliveryAddress` snapshot for legacy compatibility), item snapshots (product id, name, price, quantity, unit), total amount, payment method (`cod`), payment status (`unpaid`/`paid`), order status (`pending`/`confirmed`/`delivered`/`cancelled`), a status/payment `history` audit trail (from/to, actor, note, timestamp), transition timestamps (`confirmedAt`/`deliveredAt`/`cancelledAt`/`paidAt`), and the checkout `idempotencyKey` (unique when present). Optimistic concurrency is enabled so simultaneous admin edits conflict instead of silently overwriting each other.
 
 The sample catalog lives in `scripts/seed-products.js`; the public home page reads the actual catalog from MongoDB.
 

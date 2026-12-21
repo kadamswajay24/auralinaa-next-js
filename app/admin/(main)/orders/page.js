@@ -46,6 +46,7 @@ export default async function AdminOrdersPage() {
             <div key={order._id} className="bg-white rounded-2xl border border-ink-900/10 p-6 space-y-4">
               <div className="flex flex-wrap justify-between gap-3">
                 <div>
+                  {order.orderNumber && <p className="font-medium text-ink-900">{order.orderNumber}</p>}
                   <p className="font-mono text-xs text-ink-400 break-all">{order._id}</p>
                   <p className="mt-1 text-sm text-ink-600">
                     {order.createdAt ? new Date(order.createdAt).toLocaleString('en-IN') : ''}
@@ -99,6 +100,26 @@ export default async function AdminOrdersPage() {
                 </p>
                 <OrderStatusForm orderId={order._id} status={order.status} paymentStatus={order.paymentStatus} />
               </div>
+
+              {order.history?.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-medium text-ink-900">History</h4>
+                  <ul className="mt-2 space-y-1.5 border-l border-ink-900/10 pl-3">
+                    {order.history.map((entry, index) => (
+                      <li key={index} className="text-xs text-ink-600">
+                        <span className="font-medium text-ink-900">
+                          {entry.field === 'status'
+                            ? `${entry.from || '—'} → ${entry.to}`
+                            : `Payment ${entry.from || '—'} → ${entry.to}`}
+                        </span>
+                        {' · '}{new Date(entry.at).toLocaleString('en-IN')}
+                        {' · '}{entry.by}
+                        {entry.note && <> — {entry.note}</>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           ))}
         </div>

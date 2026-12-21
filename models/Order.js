@@ -25,6 +25,35 @@ const OrderItemSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
+const OrderHistorySchema = new mongoose.Schema({
+  field: {
+    type: String,
+    enum: ['status', 'payment'],
+    required: true,
+  },
+  from: {
+    type: String,
+    default: null,
+  },
+  to: {
+    type: String,
+    required: true,
+  },
+  by: {
+    type: String,
+    required: true,
+  },
+  note: {
+    type: String,
+    default: '',
+    maxlength: [200, 'Note is too long'],
+  },
+  at: {
+    type: Date,
+    default: Date.now,
+  },
+}, { _id: false });
+
 const OrderSchema = new mongoose.Schema({
   customerName: {
     type: String,
@@ -110,6 +139,38 @@ const OrderSchema = new mongoose.Schema({
     enum: ['pending', 'confirmed', 'delivered', 'cancelled'],
     default: 'pending',
   },
-}, { timestamps: true });
+  orderNumber: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true,
+  },
+  idempotencyKey: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true,
+  },
+  history: {
+    type: [OrderHistorySchema],
+    default: [],
+  },
+  confirmedAt: {
+    type: Date,
+    default: null,
+  },
+  deliveredAt: {
+    type: Date,
+    default: null,
+  },
+  cancelledAt: {
+    type: Date,
+    default: null,
+  },
+  paidAt: {
+    type: Date,
+    default: null,
+  },
+}, { timestamps: true, optimisticConcurrency: true });
 
 export default mongoose.models.Order || mongoose.model('Order', OrderSchema);

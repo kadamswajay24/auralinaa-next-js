@@ -34,6 +34,13 @@ function applyNominatimResult(result, setters) {
 
 export default function CheckoutForm({ userName, userEmail }) {
   const cart = useSyncExternalStore(subscribeCart, readCart, getServerCart);
+  // One key per checkout mount: retries/double-submits reuse it so the
+  // server can return the original order instead of creating a duplicate.
+  const [idempotencyKey] = useState(() =>
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `checkout-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+  );
   const [state, formAction, isPending] = useActionState(createOrder, null);
 
   const [addressLine1, setAddressLine1] = useState('');
@@ -152,7 +159,8 @@ export default function CheckoutForm({ userName, userEmail }) {
         <p className="mt-2 text-ink-600">
           Thank you. Please keep <span className="font-medium tabular-nums text-ink-900">₹{state.totalAmount.toLocaleString('en-IN')}</span> ready to pay in cash when your order is delivered.
         </p>
-        <p className="mt-3 font-mono text-xs text-ink-400 break-all">Order {state.orderId}</p>
+        {state.orderNumber && <p className="mt-3 font-medium text-ink-900">{state.orderNumber}</p>}
+        <p className="mt-1 font-mono text-xs text-ink-400 break-all">{state.orderId}</p>
         <Link
           href="/#catalog"
           className="mt-6 inline-block bg-coral hover:bg-coral-dark text-white rounded-lg px-5 py-2.5 text-sm font-medium transition-colors"
@@ -182,6 +190,7 @@ export default function CheckoutForm({ userName, userEmail }) {
   return (
     <form action={formAction} className="mt-6 space-y-6">
       <input type="hidden" name="items" value={JSON.stringify(cart.map((item) => ({ id: item.id, quantity: item.quantity })))} />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
 
       <div className="bg-white rounded-2xl border border-ink-900/10 p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -8,6 +8,7 @@ import { getCurrentUser, requireAdminUser } from '@/lib/session';
 import User, { findUserByEmail, normalizeEmail, verifyPassword } from '@/models/User';
 import Product from '@/models/Product';
 import Order from '@/models/Order';
+import Counter from '@/models/Counter';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import fs from 'fs';
@@ -545,17 +546,24 @@ function parseCartItems(raw) {
 
 async function restoreStock(items) {
   for (const item of items) {
-    try {
-      const product = await Product.findByIdAndUpdate(
-        item.id,
-        { $inc: { stockQuantity: item.quantity } },
-        { returnDocument: 'after' }
-      );
-      if (product) {
-        await Product.findByIdAndUpdate(item.id, { inStock: product.stockQuantity > 0 });
+    // Compensating rollback for the non-transactional decrement loop:
+    // retry once per item before giving up (and logging loudly).
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const product = await Product.findByIdAndUpdate(
+          item.id,
+          { $inc: { stockQuantity: item.quantity } },
+          { returnDocument: 'after' }
+        );
+        if (product) {
+          await Product.findByIdAndUpdate(item.id, { inStock: product.stockQuantity > 0 });
+        }
+        break;
+      } catch (error) {
+        if (attempt === 1) {
+          console.error('Failed to restore stock for product:', item.id, error);
+        }
       }
-    } catch (error) {
-      console.error('Failed to restore stock for product:', item.id, error);
     }
   }
 }
@@ -570,6 +578,7 @@ export async function createOrder(prevState, formData) {
   const city = asTrimmedString(formData.get('city'));
   const state = asTrimmedString(formData.get('state'));
   const pincode = asTrimmedString(formData.get('pincode'));
+  const idempotencyKey = asTrimmedString(formData.get('idempotencyKey'));
 
   try {
     if (await isRateLimited('order', email)) {
@@ -600,8 +609,25 @@ export async function createOrder(prevState, formData) {
       validateName(state, 'State') ||
       (!/^[0-9]{6}$/.test(pincode) ? 'Enter a valid 6-digit pincode.' : null);
     if (validationError) return { error: validationError };
+    if (idempotencyKey && !/^[A-Za-z0-9-]{8,64}$/.test(idempotencyKey)) {
+      return { error: 'Invalid checkout session. Please refresh the page and try again.' };
+    }
 
     await dbConnect();
+
+    // Idempotent retry: a resubmitted checkout with the same key returns
+    // the original order instead of decrementing stock a second time.
+    if (idempotencyKey) {
+      const existing = await Order.findOne({ idempotencyKey }).lean();
+      if (existing) {
+        return {
+          success: 'Order placed successfully.',
+          orderId: existing._id.toString(),
+          orderNumber: existing.orderNumber || null,
+          totalAmount: existing.totalAmount,
+        };
+      }
+    }
 
     const productsById = new Map();
     for (const item of parsed.items) {
@@ -646,6 +672,12 @@ export async function createOrder(prevState, formData) {
         totalAmount += product.price * item.quantity;
       }
 
+      const counter = await Counter.findOneAndUpdate(
+        { _id: 'order' },
+        { $inc: { seq: 1 } },
+        { upsert: true, returnDocument: 'after' }
+      );
+
       const order = await Order.create({
         customerName,
         customerEmail: email,
@@ -662,6 +694,11 @@ export async function createOrder(prevState, formData) {
         paymentMethod: 'cod',
         paymentStatus: 'unpaid',
         status: 'pending',
+        orderNumber: `AUR-${String(counter.seq).padStart(6, '0')}`,
+        idempotencyKey: idempotencyKey || undefined,
+        history: [
+          { field: 'status', from: null, to: 'pending', by: email, note: 'Order placed' },
+        ],
       });
 
       revalidatePath('/');
@@ -670,10 +707,23 @@ export async function createOrder(prevState, formData) {
       return {
         success: 'Order placed successfully.',
         orderId: order._id.toString(),
+        orderNumber: order.orderNumber,
         totalAmount: order.totalAmount,
       };
     } catch (innerError) {
       await restoreStock(decremented);
+      // Lost a race with the same idempotency key: return the winning order.
+      if (innerError?.code === 11000 && idempotencyKey) {
+        const existing = await Order.findOne({ idempotencyKey }).lean().catch(() => null);
+        if (existing) {
+          return {
+            success: 'Order placed successfully.',
+            orderId: existing._id.toString(),
+            orderNumber: existing.orderNumber || null,
+            totalAmount: existing.totalAmount,
+          };
+        }
+      }
       throw innerError;
     }
   } catch (error) {
@@ -691,7 +741,8 @@ const ORDER_TRANSITIONS = {
 
 export async function updateOrderStatus(orderId, prevState, formData) {
   try {
-    if (!(await requireAdmin())) {
+    const admin = await requireAdmin();
+    if (!admin) {
       return { error: 'Access denied. Admin privileges required.' };
     }
     if (!isValidId(orderId)) {
@@ -700,11 +751,15 @@ export async function updateOrderStatus(orderId, prevState, formData) {
 
     const status = asTrimmedString(formData.get('status'));
     const paymentStatus = asTrimmedString(formData.get('paymentStatus'));
+    const note = asTrimmedString(formData.get('note'));
     if (
       !['pending', 'confirmed', 'delivered', 'cancelled'].includes(status) ||
       !['unpaid', 'paid'].includes(paymentStatus)
     ) {
       return { error: 'Invalid order status.' };
+    }
+    if (note.length > 200) {
+      return { error: 'Note must be 200 characters or fewer.' };
     }
 
     await dbConnect();
@@ -716,14 +771,55 @@ export async function updateOrderStatus(orderId, prevState, formData) {
     if (!ORDER_TRANSITIONS[order.status]?.includes(status)) {
       return { error: `A ${order.status} order cannot move to ${status}.` };
     }
-    if (order.status === 'cancelled' && paymentStatus === 'paid' && order.paymentStatus !== 'paid') {
-      return { error: 'A cancelled order cannot be marked paid.' };
+    // COD cash is collected on delivery, so payment can only be recorded
+    // against a delivered order, and cancelled orders are frozen.
+    if (order.status === 'cancelled' && (status !== order.status || paymentStatus !== order.paymentStatus)) {
+      return { error: 'A cancelled order cannot be changed.' };
+    }
+    if (paymentStatus === 'paid' && order.paymentStatus !== 'paid' && status !== 'delivered') {
+      return { error: 'COD payment can only be recorded once the order is delivered.' };
+    }
+    if (paymentStatus === 'unpaid' && order.paymentStatus === 'paid' && status !== 'delivered') {
+      return { error: 'A paid order cannot move back before delivery.' };
+    }
+
+    const statusChanged = status !== order.status;
+    const paymentChanged = paymentStatus !== order.paymentStatus;
+    if (!statusChanged && !paymentChanged) {
+      return { success: 'Order updated.' };
     }
 
     const cancelling = status === 'cancelled' && order.status !== 'cancelled';
-    order.status = status;
-    order.paymentStatus = paymentStatus;
-    await order.save();
+    const now = new Date();
+
+    if (statusChanged) {
+      order.history.push({ field: 'status', from: order.status, to: status, by: admin.email, note, at: now });
+      if (status === 'confirmed') order.confirmedAt = now;
+      if (status === 'delivered') order.deliveredAt = now;
+      if (status === 'cancelled') order.cancelledAt = now;
+      order.status = status;
+    }
+    if (paymentChanged) {
+      order.history.push({
+        field: 'payment',
+        from: order.paymentStatus,
+        to: paymentStatus,
+        by: admin.email,
+        note: statusChanged ? '' : note,
+        at: now,
+      });
+      order.paidAt = paymentStatus === 'paid' ? now : null;
+      order.paymentStatus = paymentStatus;
+    }
+
+    try {
+      await order.save();
+    } catch (saveError) {
+      if (saveError.name === 'VersionError') {
+        return { error: 'This order was just updated by someone else. Refresh the page and try again.' };
+      }
+      throw saveError;
+    }
 
     if (cancelling) {
       await restoreStock(order.items.map((item) => ({ id: item.product, quantity: item.quantity })));
