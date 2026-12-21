@@ -7,6 +7,7 @@ import dbConnect from '@/lib/db';
 import { getCurrentUser, requireAdminUser } from '@/lib/session';
 import User, { findUserByEmail, normalizeEmail, verifyPassword } from '@/models/User';
 import Product from '@/models/Product';
+import Order from '@/models/Order';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import fs from 'fs';
@@ -505,6 +506,226 @@ export async function deleteUser(userId) {
   } catch (error) {
     console.error('Error deleting user:', error);
     return { error: 'Failed to delete user.' };
+  }
+}
+
+// --- Cash on delivery orders ---
+// Prices and stock are always re-read from the database; the client only
+// supplies product ids and quantities.
+
+function parseCartItems(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return { error: 'Your cart is empty.' };
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { error: 'Your cart is empty.' };
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) return { error: 'Your cart is empty.' };
+
+  const merged = new Map();
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object' || !isValidId(item.id)) {
+      return { error: 'One item in your cart is no longer available.' };
+    }
+    const quantity = Number(item.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      return { error: 'Invalid quantity for an item in your cart.' };
+    }
+    merged.set(item.id, (merged.get(item.id) || 0) + quantity);
+  }
+
+  const items = [...merged.entries()].map(([id, quantity]) => ({ id, quantity }));
+  if (items.some((item) => item.quantity > 99)) {
+    return { error: 'Invalid quantity for an item in your cart.' };
+  }
+  return { items };
+}
+
+async function restoreStock(items) {
+  for (const item of items) {
+    try {
+      const product = await Product.findByIdAndUpdate(
+        item.id,
+        { $inc: { stockQuantity: item.quantity } },
+        { returnDocument: 'after' }
+      );
+      if (product) {
+        await Product.findByIdAndUpdate(item.id, { inStock: product.stockQuantity > 0 });
+      }
+    } catch (error) {
+      console.error('Failed to restore stock for product:', item.id, error);
+    }
+  }
+}
+
+export async function createOrder(prevState, formData) {
+  const customerName = asTrimmedString(formData.get('name'));
+  const email = normalizeEmail(formData.get('email'));
+  const customerPhone = asTrimmedString(formData.get('phone'));
+  const deliveryAddress = asTrimmedString(formData.get('address'));
+  const city = asTrimmedString(formData.get('city'));
+  const pincode = asTrimmedString(formData.get('pincode'));
+
+  try {
+    if (await isRateLimited('order', email)) {
+      return { error: 'Too many orders placed recently. Please try again later.' };
+    }
+
+    const parsed = parseCartItems(formData.get('items'));
+    if (parsed.error) return { error: parsed.error };
+
+    const validationError =
+      validateName(customerName, 'Full name') ||
+      validateEmail(email) ||
+      (!customerPhone
+        ? 'Phone number is required.'
+        : !/^\+?[0-9\s-]{7,20}$/.test(customerPhone)
+          ? 'Enter a valid phone number.'
+          : null) ||
+      (!deliveryAddress
+        ? 'Delivery address is required.'
+        : deliveryAddress.length < 10
+          ? 'Enter your full delivery address.'
+          : deliveryAddress.length > 300
+            ? 'Address must be 300 characters or fewer.'
+            : null) ||
+      validateName(city, 'City') ||
+      (!/^[0-9]{6}$/.test(pincode) ? 'Enter a valid 6-digit pincode.' : null);
+    if (validationError) return { error: validationError };
+
+    await dbConnect();
+
+    const productsById = new Map();
+    for (const item of parsed.items) {
+      const product = await Product.findById(item.id).lean();
+      if (!product) {
+        return { error: 'One item in your cart is no longer available.' };
+      }
+      if (!Number.isInteger(product.stockQuantity) || product.stockQuantity < item.quantity) {
+        return { error: `${product.name} is out of stock.` };
+      }
+      productsById.set(item.id, product);
+    }
+
+    const decremented = [];
+    try {
+      const orderItems = [];
+      let totalAmount = 0;
+
+      for (const item of parsed.items) {
+        const updated = await Product.findOneAndUpdate(
+          { _id: item.id, stockQuantity: { $gte: item.quantity } },
+          { $inc: { stockQuantity: -item.quantity } },
+          { returnDocument: 'after' }
+        );
+        if (!updated) {
+          await restoreStock(decremented);
+          return { error: 'One item just went out of stock. Please review your cart.' };
+        }
+        decremented.push(item);
+        if (updated.stockQuantity === 0) {
+          await Product.findByIdAndUpdate(item.id, { inStock: false });
+        }
+
+        const product = productsById.get(item.id);
+        orderItems.push({
+          product: item.id,
+          name: product.name,
+          price: product.price,
+          quantity: item.quantity,
+          unit: product.unit || '/kg',
+        });
+        totalAmount += product.price * item.quantity;
+      }
+
+      const order = await Order.create({
+        customerName,
+        customerEmail: email,
+        customerPhone,
+        deliveryAddress,
+        city,
+        pincode,
+        items: orderItems,
+        totalAmount: Math.round(totalAmount * 100) / 100,
+        paymentMethod: 'cod',
+        paymentStatus: 'unpaid',
+        status: 'pending',
+      });
+
+      revalidatePath('/');
+      revalidatePath('/admin/products');
+      revalidatePath('/admin/orders');
+      return {
+        success: 'Order placed successfully.',
+        orderId: order._id.toString(),
+        totalAmount: order.totalAmount,
+      };
+    } catch (innerError) {
+      await restoreStock(decremented);
+      throw innerError;
+    }
+  } catch (error) {
+    console.error('Error creating order:', error);
+    return { error: 'Failed to place your order. Please try again.' };
+  }
+}
+
+const ORDER_TRANSITIONS = {
+  pending: ['pending', 'confirmed', 'cancelled'],
+  confirmed: ['confirmed', 'delivered', 'cancelled'],
+  delivered: ['delivered'],
+  cancelled: ['cancelled'],
+};
+
+export async function updateOrderStatus(orderId, prevState, formData) {
+  try {
+    if (!(await requireAdmin())) {
+      return { error: 'Access denied. Admin privileges required.' };
+    }
+    if (!isValidId(orderId)) {
+      return { error: 'Order not found.' };
+    }
+
+    const status = asTrimmedString(formData.get('status'));
+    const paymentStatus = asTrimmedString(formData.get('paymentStatus'));
+    if (
+      !['pending', 'confirmed', 'delivered', 'cancelled'].includes(status) ||
+      !['unpaid', 'paid'].includes(paymentStatus)
+    ) {
+      return { error: 'Invalid order status.' };
+    }
+
+    await dbConnect();
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return { error: 'Order not found.' };
+    }
+
+    if (!ORDER_TRANSITIONS[order.status]?.includes(status)) {
+      return { error: `A ${order.status} order cannot move to ${status}.` };
+    }
+    if (order.status === 'cancelled' && paymentStatus === 'paid' && order.paymentStatus !== 'paid') {
+      return { error: 'A cancelled order cannot be marked paid.' };
+    }
+
+    const cancelling = status === 'cancelled' && order.status !== 'cancelled';
+    order.status = status;
+    order.paymentStatus = paymentStatus;
+    await order.save();
+
+    if (cancelling) {
+      await restoreStock(order.items.map((item) => ({ id: item.product, quantity: item.quantity })));
+    }
+
+    revalidatePath('/admin/orders');
+    revalidatePath('/admin/products');
+    revalidatePath('/');
+    return { success: 'Order updated.' };
+  } catch (error) {
+    console.error('Error updating order:', error);
+    return { error: 'Failed to update order.' };
   }
 }
 

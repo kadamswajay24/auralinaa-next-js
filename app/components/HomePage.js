@@ -1,12 +1,65 @@
 "use client";
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Fish, MapPin, Menu, X } from 'lucide-react';
+import { Fish, MapPin, Menu, ShoppingCart, X } from 'lucide-react';
 import { handleSignOut } from '@/app/lib/actions';
+import { getServerCart, readCart, subscribeCart, writeCart } from '@/lib/cart';
+import CartDrawer from './CartDrawer';
 
 export default function HomePage({ user, products }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const cart = useSyncExternalStore(subscribeCart, readCart, getServerCart);
+
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  function addToCart(product) {
+    const existing = cart.find((item) => item.id === product.id);
+    if (existing) {
+      const max = product.stockQuantity || existing.quantity;
+      writeCart(cart.map((item) =>
+        item.id === product.id ? { ...item, quantity: Math.min(item.quantity + 1, max || item.quantity + 1) } : item
+      ));
+    } else {
+      writeCart([...cart, {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        unit: product.unit || '/kg',
+        quantity: 1,
+        stockQuantity: product.stockQuantity,
+      }]);
+    }
+    setCartOpen(true);
+  }
+
+  function setCartQuantity(id, quantity) {
+    writeCart(cart.map((item) =>
+      item.id === id
+        ? { ...item, quantity: Math.max(1, Math.min(quantity, item.stockQuantity ?? quantity)) }
+        : item
+    ));
+  }
+
+  function removeCartItem(id) {
+    writeCart(cart.filter((item) => item.id !== id));
+  }
+
+  const cartButton = (
+    <button
+      onClick={() => setCartOpen(true)}
+      className="relative p-2 text-slate-200 hover:text-white transition-colors"
+      aria-label="Open cart"
+    >
+      <ShoppingCart size={20} />
+      {cartCount > 0 && (
+        <span className="absolute -top-0.5 -right-0.5 h-5 min-w-5 px-1 rounded-full bg-coral text-white text-[11px] font-medium tabular-nums flex items-center justify-center">
+          {cartCount}
+        </span>
+      )}
+    </button>
+  );
 
   return (
     <main className="min-h-screen bg-ink-50">
@@ -30,6 +83,8 @@ export default function HomePage({ user, products }) {
             <Link href="#products" className="text-slate-200 hover:text-white transition-colors">Products</Link>
             <Link href="#contact" className="text-slate-200 hover:text-white transition-colors">Contact</Link>
 
+            {cartButton}
+
             {user ? (
                 <div className="flex items-center gap-4 ml-4">
                     {user.role === 'admin' && (
@@ -51,13 +106,16 @@ export default function HomePage({ user, products }) {
             )}
           </div>
 
-          <button
-            className="md:hidden p-2 text-white"
-            aria-label="Toggle menu"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-          >
-            {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          <div className="md:hidden flex items-center gap-1">
+            {cartButton}
+            <button
+              className="p-2 text-white"
+              aria-label="Toggle menu"
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+            >
+              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Menu */}
@@ -235,9 +293,18 @@ export default function HomePage({ user, products }) {
                     <span className="font-mono text-xs text-ink-400">
                       {product.certification}
                     </span>
-                    <button disabled title="Ordering is not available yet" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-400 cursor-not-allowed">
-                      Add to Cart <ArrowRight size={16} />
-                    </button>
+                    {product.stockQuantity > 0 ? (
+                      <button
+                        onClick={() => addToCart(product)}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-coral-dark hover:text-coral transition-colors"
+                      >
+                        Add to cart <ShoppingCart size={16} />
+                      </button>
+                    ) : (
+                      <button disabled className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-400 cursor-not-allowed">
+                        Out of stock
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -339,6 +406,14 @@ export default function HomePage({ user, products }) {
           </div>
         </div>
       </footer>
+
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cart}
+        onSetQuantity={setCartQuantity}
+        onRemove={removeCartItem}
+      />
     </main>
   );
 }

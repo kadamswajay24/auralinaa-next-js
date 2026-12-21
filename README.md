@@ -2,7 +2,7 @@
 
 Auralinaa Foods is a seafood storefront and catalog-management application for a business focused on connecting responsibly sourced seafood with customers. The public site introduces the brand, communicates its sustainability and community-support story, and presents seafood products with prices, units, availability, certifications, and images. The administrative side lets staff maintain the catalog and manage registered accounts.
 
-The larger product idea is to give customers a clear place to discover seafood and give the business a manageable digital catalog. The current codebase provides the storefront and some operational foundations; it does **not** yet implement a complete commerce or seafood traceability platform. Claims and impact figures shown in the interface are currently marketing content, not data calculated or verified by this application.
+The larger product idea is to give customers a clear place to discover seafood and give the business a manageable digital catalog. The current codebase provides the storefront with cash-on-delivery ordering and some operational foundations; it does **not** yet implement a complete commerce or seafood traceability platform. Claims shown in the interface are currently marketing content, not data calculated or verified by this application.
 
 ## Product experience and current capabilities
 
@@ -11,23 +11,23 @@ The larger product idea is to give customers a clear place to discover seafood a
 - A landing page with sections for the brand story, offerings, sustainability messaging, catalog, and contact information.
 - A seafood catalog populated from MongoDB. Each product can include its name, category, description, price, unit, stock quantity, certification label, icon, and optional image.
 - Stock availability is displayed from the stored product quantity. Product information is managed by administrators rather than checked against a live supplier or inventory system.
+- A browser cart (local storage) and guest-capable checkout for cash on delivery. Placing an order re-validates prices and stock on the server, decrements stock, and stores an order snapshot; cancelling an order in admin restocks its items.
 - Registration and credential-based sign-in for customer accounts.
 
 ### Administration
 
 Users with the `admin` role can access `/admin`. The admin area includes:
 
-- A dashboard showing the current user and product counts.
+- A dashboard showing user and product counts, order count, and revenue collected from delivered-and-paid COD orders.
 - Product creation, editing, and deletion, including image upload.
 - User account listing and management tools, with role actions restricted in the application.
-- An Orders page and order/revenue dashboard cards as UI placeholders.
+- COD order management: view orders and update order/payment status.
 
 ### Important limitations
 
 This repository is an early-stage storefront foundation, not a finished online shop:
 
-- “Add to Cart” is a disabled button. There is no cart state, order submission, checkout, payment processing, shipping workflow, or order database model.
-- The Orders page does not display persisted orders; there are no order or revenue metrics.
+- Ordering is cash on delivery only. There is no online payment processing, delivery fee or tax calculation, shipping workflow, or customer-facing order tracking.
 - There is no operational traceability ledger, supplier integration, catch-origin record, certification verification, or reporting workflow. Product certification labels are entered as catalog data.
 - There is no customer profile, account recovery, or complete account-security workflow.
 - The landing-page story content is static and should be verified and updated by the business before being treated as factual reporting.
@@ -105,8 +105,9 @@ Product image uploads are written to an `uploads/` directory on the application 
 
 - **Product** (`models/Product.js`): name, price, category, description, unit, image path, icon, certification label, stock state, and stock quantity. Mongoose timestamps record creation and update times.
 - **User** (`models/User.js`): name, unique email, bcrypt password hash (`select: false`), role (`user` or `admin`), and timestamps.
+- **Order** (`models/Order.js`): customer name/email/phone, delivery address/city/pincode, item snapshots (product id, name, price, quantity, unit), total amount, payment method (`cod`), payment status (`unpaid`/`paid`), order status (`pending`/`confirmed`/`delivered`/`cancelled`), and timestamps.
 
-There is currently no Order model. The sample catalog lives in `scripts/seed-products.js`; the public home page reads the actual catalog from MongoDB.
+The sample catalog lives in `scripts/seed-products.js`; the public home page reads the actual catalog from MongoDB.
 
 ## Routes at a glance
 
@@ -115,13 +116,14 @@ There is currently no Order model. The sample catalog lives in `scripts/seed-pro
 | `/` | Public brand landing page and MongoDB-backed product catalog |
 | `/register` | Create a customer account |
 | `/login` | Sign in with email and password |
+| `/checkout` | Cash-on-delivery checkout for the browser cart |
 | `/admin/login` | Admin sign-in page |
 | `/admin` | Admin dashboard |
 | `/admin/products` | Browse and manage catalog products |
 | `/admin/products/add` | Add a catalog product |
 | `/admin/products/[id]/edit` | Edit a catalog product |
 | `/admin/users` | View and manage registered accounts |
-| `/admin/orders` | Orders UI placeholder; no order records are implemented |
+| `/admin/orders` | View COD orders and update order/payment status |
 
 ## Repository map
 
@@ -129,7 +131,7 @@ There is currently no Order model. The sample catalog lives in `scripts/seed-pro
 app/
   page.js                    Home route; reads products from MongoDB
   components/HomePage.js     Public landing page and catalog UI
-  login/ register/            Customer authentication pages
+  login/ register/ checkout/  Customer authentication and COD checkout pages
   admin/                      Admin dashboard and management screens
   api/auth/                   NextAuth route handler
   lib/actions.js              Server actions for forms and catalog operations
@@ -152,7 +154,7 @@ npm run lint   # Run ESLint
 
 ## Security and production readiness
 
-**Do not use this application with real customer credentials or payments as-is.** Passwords are bcrypt-hashed (Mongoose pre-save hook) with transparent migration of legacy plain-text records on their next successful login, server actions re-check roles against the database, and auth/product inputs are validated with best-effort in-memory rate limiting. Before production use, still: force-reset dormant legacy plain-text accounts, move rate limiting to a shared store, configure secure secrets, database access, backups, and durable media storage (object storage for uploads), and add privacy, monitoring, and operational safeguards. Any real commerce release also needs a properly secured order lifecycle, payment integration, and shipping/customer support processes. Never commit `.env` or expose database credentials.
+**Do not use this application with real customer credentials or payments as-is.** Passwords are bcrypt-hashed (Mongoose pre-save hook) with transparent migration of legacy plain-text records on their next successful login, server actions re-check roles against the database, and auth/product inputs are validated with best-effort in-memory rate limiting. Before production use, still: force-reset dormant legacy plain-text accounts, move rate limiting to a shared store, configure secure secrets, database access, backups, and durable media storage (object storage for uploads), and add privacy, monitoring, and operational safeguards. Any online-payment release also needs a secured payment integration, plus shipping and customer support processes around COD fulfilment. Never commit `.env` or expose database credentials.
 
 ## Contributing
 
