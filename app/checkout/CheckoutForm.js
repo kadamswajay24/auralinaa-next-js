@@ -68,7 +68,7 @@ export default function CheckoutForm({ userName, userEmail }) {
           </div>
           <div>
             <label htmlFor="phone" className={labelClassName}>Phone number</label>
-            <input id="phone" name="phone" type="tel" autoComplete="tel" required className={inputClassName} placeholder="+91 98765 43210" />
+            <input id="phone" name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={20} title="Enter a 10-digit mobile number, with country code if you have one" className={inputClassName} placeholder="+91 98765 43210" />
           </div>
         </div>
 
@@ -79,7 +79,7 @@ export default function CheckoutForm({ userName, userEmail }) {
 
         <div>
           <label htmlFor="address" className={labelClassName}>Delivery address</label>
-          <textarea id="address" name="address" rows={3} required className={inputClassName} placeholder="House / flat number, street, landmark" />
+          <textarea id="address" name="address" rows={3} required minLength={10} className={inputClassName} placeholder="House / flat number, street, landmark" />
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">
