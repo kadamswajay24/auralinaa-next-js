@@ -11,21 +11,23 @@ const labelClassName = 'block text-sm font-medium text-ink-600 mb-1.5';
 
 function applyNominatimResult(result, setters) {
   const address = result.address || {};
-  const streetParts = [
-    address.house_number,
+  const displayParts = (result.display_name || '').split(',').map((part) => part.trim()).filter(Boolean);
+
+  const line1FromParts = [address.house_number, address.building].filter(Boolean).join(' ').trim();
+  setters.setAddressLine1(line1FromParts.length >= 3 ? line1FromParts : (displayParts[0] || ''));
+
+  const line2FromParts = [
     address.road,
     address.suburb || address.neighbourhood || address.quarter,
-  ].filter(Boolean);
-  const street = streetParts.join(' ');
-  setters.setAddress(
-    street.length >= 10
-      ? street
-      : (result.display_name || '').split(',').map((part) => part.trim()).filter(Boolean).slice(0, 4).join(', ')
-  );
+    address.village || address.town || address.city,
+  ].filter(Boolean).join(', ');
+  setters.setAddressLine2(line2FromParts.length >= 5 ? line2FromParts : displayParts.slice(1, 3).join(', '));
+
   setters.setCity(
     address.city || address.town || address.village || address.municipality ||
     address.county || address.state_district || ''
   );
+  setters.setState(address.state || '');
   const pinMatch = (address.postcode || '').match(/\d{6}/);
   setters.setPincode(pinMatch ? pinMatch[0] : '');
 }
@@ -34,8 +36,10 @@ export default function CheckoutForm({ userName, userEmail }) {
   const cart = useSyncExternalStore(subscribeCart, readCart, getServerCart);
   const [state, formAction, isPending] = useActionState(createOrder, null);
 
-  const [address, setAddress] = useState('');
+  const [addressLine1, setAddressLine1] = useState('');
+  const [addressLine2, setAddressLine2] = useState('');
   const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
   const [pincode, setPincode] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -52,7 +56,7 @@ export default function CheckoutForm({ userName, userEmail }) {
 
   function handleAddressChange(event) {
     const value = event.target.value;
-    setAddress(value);
+    setAddressLine2(value);
     setSuggestions([]);
     setLocationError(null);
 
@@ -93,7 +97,7 @@ export default function CheckoutForm({ userName, userEmail }) {
   }
 
   function selectSuggestion(result) {
-    applyNominatimResult(result, { setAddress, setCity, setPincode });
+    applyNominatimResult(result, { setAddressLine1, setAddressLine2, setCity, setState: setStateName, setPincode });
     setSuggestions([]);
     setLocationError(null);
   }
@@ -128,7 +132,7 @@ export default function CheckoutForm({ userName, userEmail }) {
         setLocationError('Detected location is outside India. Please type your delivery address.');
         return;
       }
-      applyNominatimResult(result, { setAddress, setCity, setPincode });
+      applyNominatimResult(result, { setAddressLine1, setAddressLine2, setCity, setState: setStateName, setPincode });
     } catch (error) {
       setLocationError(
         error?.code === 1
@@ -209,6 +213,23 @@ export default function CheckoutForm({ userName, userEmail }) {
           <input id="email" name="email" type="email" autoComplete="email" required defaultValue={userEmail} className={inputClassName} placeholder="you@example.com" />
         </div>
 
+        <div>
+          <label htmlFor="addressLine1" className={labelClassName}>Flat / house number</label>
+          <input
+            id="addressLine1"
+            name="addressLine1"
+            type="text"
+            required
+            minLength={3}
+            maxLength={60}
+            value={addressLine1}
+            onChange={(event) => setAddressLine1(event.target.value)}
+            className={inputClassName}
+            placeholder="Flat 4B, Sunshine Apartments"
+            autoComplete="address-line1"
+          />
+        </div>
+
         <div
           className="relative"
           onBlur={(event) => {
@@ -217,20 +238,21 @@ export default function CheckoutForm({ userName, userEmail }) {
             }
           }}
         >
-          <label htmlFor="address" className={`${labelClassName} flex items-center justify-between`}>
-            <span>Delivery address</span>
+          <label htmlFor="addressLine2" className={`${labelClassName} flex items-center justify-between`}>
+            <span>Street address</span>
             {searching && <span className="text-xs font-normal text-ink-400">Searching…</span>}
           </label>
           <textarea
-            id="address"
-            name="address"
-            rows={3}
+            id="addressLine2"
+            name="addressLine2"
+            rows={2}
             required
-            minLength={10}
-            value={address}
+            minLength={5}
+            maxLength={160}
+            value={addressLine2}
             onChange={handleAddressChange}
             className={inputClassName}
-            placeholder="House / flat number, street, landmark — start typing for suggestions"
+            placeholder="MG Road, Taloja — start typing for suggestions"
             autoComplete="street-address"
           />
           {suggestions.length > 0 && (
@@ -261,6 +283,20 @@ export default function CheckoutForm({ userName, userEmail }) {
           )}
         </div>
 
+        <div>
+          <label htmlFor="landmark" className={labelClassName}>
+            Landmark <span className="font-normal text-ink-400">(optional)</span>
+          </label>
+          <input
+            id="landmark"
+            name="landmark"
+            type="text"
+            maxLength={100}
+            className={inputClassName}
+            placeholder="Near station, hospital, or well-known shop"
+          />
+        </div>
+
         {locationError && (
           <p className="flex items-center gap-2 text-sm text-red-600" role="alert">
             <CircleAlert size={16} className="shrink-0" />
@@ -268,10 +304,14 @@ export default function CheckoutForm({ userName, userEmail }) {
           </p>
         )}
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid sm:grid-cols-3 gap-4">
           <div>
             <label htmlFor="city" className={labelClassName}>City</label>
             <input id="city" name="city" type="text" autoComplete="address-level2" required value={city} onChange={(event) => setCity(event.target.value)} className={inputClassName} placeholder="City" />
+          </div>
+          <div>
+            <label htmlFor="state" className={labelClassName}>State</label>
+            <input id="state" name="state" type="text" autoComplete="address-level1" required maxLength={60} value={stateName} onChange={(event) => setStateName(event.target.value)} className={inputClassName} placeholder="State" />
           </div>
           <div>
             <label htmlFor="pincode" className={labelClassName}>Pincode</label>

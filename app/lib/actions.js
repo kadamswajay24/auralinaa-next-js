@@ -564,8 +564,11 @@ export async function createOrder(prevState, formData) {
   const customerName = asTrimmedString(formData.get('name'));
   const email = normalizeEmail(formData.get('email'));
   const customerPhone = asTrimmedString(formData.get('phone'));
-  const deliveryAddress = asTrimmedString(formData.get('address'));
+  const addressLine1 = asTrimmedString(formData.get('addressLine1'));
+  const addressLine2 = asTrimmedString(formData.get('addressLine2'));
+  const landmark = asTrimmedString(formData.get('landmark'));
   const city = asTrimmedString(formData.get('city'));
+  const state = asTrimmedString(formData.get('state'));
   const pincode = asTrimmedString(formData.get('pincode'));
 
   try {
@@ -584,14 +587,17 @@ export async function createOrder(prevState, formData) {
         : !/^\+?[0-9\s-]{7,20}$/.test(customerPhone)
           ? 'Enter a valid phone number.'
           : null) ||
-      (!deliveryAddress
-        ? 'Delivery address is required.'
-        : deliveryAddress.length < 10
-          ? 'Enter your full delivery address.'
-          : deliveryAddress.length > 300
-            ? 'Address must be 300 characters or fewer.'
+      validateName(addressLine1, 'Flat / house number') ||
+      (!addressLine2
+        ? 'Street address is required.'
+        : addressLine2.length < 5
+          ? 'Enter your street address (street and locality).'
+          : addressLine2.length > 160
+            ? 'Street address must be 160 characters or fewer.'
             : null) ||
+      (landmark.length > 100 ? 'Landmark must be 100 characters or fewer.' : null) ||
       validateName(city, 'City') ||
+      validateName(state, 'State') ||
       (!/^[0-9]{6}$/.test(pincode) ? 'Enter a valid 6-digit pincode.' : null);
     if (validationError) return { error: validationError };
 
@@ -644,8 +650,12 @@ export async function createOrder(prevState, formData) {
         customerName,
         customerEmail: email,
         customerPhone,
-        deliveryAddress,
+        deliveryAddress: `${addressLine1}, ${addressLine2}${landmark ? `, Landmark: ${landmark}` : ''}, ${city}, ${state} - ${pincode}`,
+        addressLine1,
+        addressLine2,
+        landmark,
         city,
+        state,
         pincode,
         items: orderItems,
         totalAmount: Math.round(totalAmount * 100) / 100,

@@ -46,15 +46,36 @@ const OrderSchema = new mongoose.Schema({
   },
   deliveryAddress: {
     type: String,
-    required: [true, 'Please provide a delivery address'],
     trim: true,
-    maxlength: [300, 'Address is too long'],
+    maxlength: [600, 'Address is too long'],
+  },
+  addressLine1: {
+    type: String,
+    trim: true,
+    maxlength: [60, 'Address line 1 is too long'],
+  },
+  addressLine2: {
+    type: String,
+    trim: true,
+    maxlength: [160, 'Address line 2 is too long'],
+  },
+  landmark: {
+    type: String,
+    trim: true,
+    maxlength: [100, 'Landmark is too long'],
+    default: '',
   },
   city: {
     type: String,
     required: [true, 'Please provide a city'],
     trim: true,
     maxlength: [60, 'City is too long'],
+  },
+  state: {
+    type: String,
+    trim: true,
+    maxlength: [60, 'State is too long'],
+    default: '',
   },
   pincode: {
     type: String,

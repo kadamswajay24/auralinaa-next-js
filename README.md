@@ -105,7 +105,7 @@ Product image uploads are written to an `uploads/` directory on the application 
 
 - **Product** (`models/Product.js`): name, price, category, description, unit, image path, icon, certification label, stock state, and stock quantity. Mongoose timestamps record creation and update times.
 - **User** (`models/User.js`): name, unique email, bcrypt password hash (`select: false`), role (`user` or `admin`), and timestamps.
-- **Order** (`models/Order.js`): customer name/email/phone, delivery address/city/pincode, item snapshots (product id, name, price, quantity, unit), total amount, payment method (`cod`), payment status (`unpaid`/`paid`), order status (`pending`/`confirmed`/`delivered`/`cancelled`), and timestamps.
+- **Order** (`models/Order.js`): customer name/email/phone, structured delivery address (address lines, landmark, city, state, pincode, plus a composed `deliveryAddress` snapshot for legacy compatibility), item snapshots (product id, name, price, quantity, unit), total amount, payment method (`cod`), payment status (`unpaid`/`paid`), order status (`pending`/`confirmed`/`delivered`/`cancelled`), and timestamps.
 
 The sample catalog lives in `scripts/seed-products.js`; the public home page reads the actual catalog from MongoDB.
 

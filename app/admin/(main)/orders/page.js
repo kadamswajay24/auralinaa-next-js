@@ -62,9 +62,20 @@ export default async function AdminOrdersPage() {
                   <p className="font-medium text-ink-900">{order.customerName}</p>
                   <p className="text-ink-600 tabular-nums">{order.customerPhone}</p>
                   <p className="text-ink-600">{order.customerEmail}</p>
-                  <p className="text-ink-600 mt-1 leading-relaxed">
-                    {order.deliveryAddress}, {order.city} — <span className="tabular-nums">{order.pincode}</span>
-                  </p>
+                  {order.addressLine1 ? (
+                    <p className="text-ink-600 mt-1 leading-relaxed">
+                      {order.addressLine1}
+                      <br />
+                      {order.addressLine2}
+                      {order.landmark && <><br />Landmark: {order.landmark}</>}
+                      <br />
+                      {order.city}{order.state ? `, ${order.state}` : ''} — <span className="tabular-nums">{order.pincode}</span>
+                    </p>
+                  ) : (
+                    <p className="text-ink-600 mt-1 leading-relaxed">
+                      {order.deliveryAddress}, {order.city} — <span className="tabular-nums">{order.pincode}</span>
+                    </p>
+                  )}
                 </div>
                 <ul className="space-y-1.5">
                   {order.items.map((item, index) => (
