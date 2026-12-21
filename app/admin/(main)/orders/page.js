@@ -98,7 +98,7 @@ export default async function AdminOrdersPage() {
                   <span className="text-ink-400">·</span>
                   <span>{order.paymentStatus === 'paid' ? 'Paid on delivery' : 'Payment pending on delivery'}</span>
                 </p>
-                <OrderStatusForm orderId={order._id} status={order.status} paymentStatus={order.paymentStatus} />
+                <OrderStatusForm orderId={order._id} status={order.status} paymentStatus={order.paymentStatus} version={order.__v ?? 0} />
               </div>
 
               {order.history?.length > 0 && (

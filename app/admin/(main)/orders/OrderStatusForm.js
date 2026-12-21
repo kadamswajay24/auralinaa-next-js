@@ -22,7 +22,7 @@ const ALLOWED_STATUSES = {
 
 const selectClassName = 'px-2.5 py-1.5 rounded-lg border border-ink-900/15 bg-white text-sm text-ink-900 focus:outline-none focus:border-coral focus:ring-2 focus:ring-coral/25 transition-colors disabled:opacity-50';
 
-export default function OrderStatusForm({ orderId, status, paymentStatus }) {
+export default function OrderStatusForm({ orderId, status, paymentStatus, version }) {
   const [state, formAction, isPending] = useActionState(
     updateOrderStatus.bind(null, orderId),
     null
@@ -36,7 +36,8 @@ export default function OrderStatusForm({ orderId, status, paymentStatus }) {
     // after a save, remounting resets the uncontrolled selects to the
     // saved values instead of leaving stale choices that a second Save
     // would submit (e.g. silently flipping paid back to unpaid).
-    <form key={`${status}-${paymentStatus}`} action={formAction} className="space-y-3">
+    <form key={`${status}-${paymentStatus}-${version}`} action={formAction} className="space-y-3">
+      <input type="hidden" name="expectedVersion" value={version} />
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor={`status-${orderId}`} className="block text-xs font-medium text-ink-600 mb-1">Order status</label>

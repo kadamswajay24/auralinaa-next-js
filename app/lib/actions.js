@@ -755,6 +755,7 @@ export async function updateOrderStatus(orderId, prevState, formData) {
     const status = asTrimmedString(formData.get('status'));
     const paymentStatus = asTrimmedString(formData.get('paymentStatus'));
     const note = asTrimmedString(formData.get('note'));
+    const expectedVersion = Number(formData.get('expectedVersion'));
     if (
       !['pending', 'confirmed', 'delivered', 'cancelled'].includes(status) ||
       !['unpaid', 'paid'].includes(paymentStatus)
@@ -769,6 +770,14 @@ export async function updateOrderStatus(orderId, prevState, formData) {
     const order = await Order.findById(orderId);
     if (!order) {
       return { error: 'Order not found.' };
+    }
+
+    // Stale-form guard: the form must have been rendered with the order's
+    // current version. A second tab, a back/forward-cache page, or any
+    // form rendered before the last save is rejected instead of silently
+    // submitting its outdated status/payment choices.
+    if (!Number.isInteger(expectedVersion) || expectedVersion !== order.__v) {
+      return { error: 'This order was just updated elsewhere. Refresh the page and try again.' };
     }
 
     if (!ORDER_TRANSITIONS[order.status]?.includes(status)) {
