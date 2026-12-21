@@ -32,7 +32,11 @@ export default function OrderStatusForm({ orderId, status, paymentStatus }) {
   const paymentLocked = status !== 'delivered';
 
   return (
-    <form action={formAction} className="space-y-3">
+    // Keyed by the current values: when the server re-renders this order
+    // after a save, remounting resets the uncontrolled selects to the
+    // saved values instead of leaving stale choices that a second Save
+    // would submit (e.g. silently flipping paid back to unpaid).
+    <form key={`${status}-${paymentStatus}`} action={formAction} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor={`status-${orderId}`} className="block text-xs font-medium text-ink-600 mb-1">Order status</label>
