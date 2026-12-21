@@ -13,19 +13,23 @@ function applyNominatimResult(result, setters) {
   const address = result.address || {};
   const displayParts = (result.display_name || '').split(',').map((part) => part.trim()).filter(Boolean);
 
-  const line1FromParts = [address.house_number, address.building].filter(Boolean).join(' ').trim();
-  setters.setAddressLine1(line1FromParts.length >= 3 ? line1FromParts : (displayParts[0] || ''));
+  // Line 1 is the house/flat only — never the locality name, which would
+  // otherwise be duplicated into every address field for village results.
+  setters.setAddressLine1(
+    [address.house_number, address.building].filter(Boolean).join(' ').trim()
+  );
 
-  const line2FromParts = [
+  const streetFromParts = [
     address.road,
     address.suburb || address.neighbourhood || address.quarter,
-    address.village || address.town || address.city,
   ].filter(Boolean).join(', ');
-  setters.setAddressLine2(line2FromParts.length >= 5 ? line2FromParts : displayParts.slice(1, 3).join(', '));
+  const locality = address.village || address.town || displayParts[0] || '';
+  setters.setAddressLine2(streetFromParts.length >= 5 ? streetFromParts : locality);
 
+  // City excludes village- and county-level names (those belong in the
+  // street line / are too coarse); blank is better than a wrong city.
   setters.setCity(
-    address.city || address.town || address.village || address.municipality ||
-    address.county || address.state_district || ''
+    address.city || address.town || address.municipality || ''
   );
   setters.setState(address.state || '');
   const pinMatch = (address.postcode || '').match(/\d{6}/);
@@ -213,7 +217,8 @@ export default function CheckoutForm({ userName, userEmail }) {
           </div>
           <div>
             <label htmlFor="phone" className={labelClassName}>Phone number</label>
-            <input id="phone" name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={20} title="Enter a 10-digit mobile number, with country code if you have one" className={inputClassName} placeholder="+91 98765 43210" />
+            <input id="phone" name="phone" type="tel" autoComplete="tel" required minLength={10} maxLength={20} title="Enter a 10-digit mobile number, with country code if you have one" className={inputClassName} placeholder="+91 98765 43210" />
+            <p className="mt-1 text-xs text-ink-400">10-digit mobile, or +91 followed by 10 digits</p>
           </div>
         </div>
 

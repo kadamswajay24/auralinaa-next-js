@@ -588,13 +588,17 @@ export async function createOrder(prevState, formData) {
     const parsed = parseCartItems(formData.get('items'));
     if (parsed.error) return { error: parsed.error };
 
+    // Canonical Indian mobile: optional +91/91/0 prefix, then 10 digits
+    // starting 6-9 (spaces/hyphens ignored). Stored as +91XXXXXXXXXX.
+    const phoneMatch = customerPhone.replace(/[\s-]/g, '').match(/^(?:\+91|91|0)?([6-9]\d{9})$/);
+
     const validationError =
       validateName(customerName, 'Full name') ||
       validateEmail(email) ||
       (!customerPhone
         ? 'Phone number is required.'
-        : !/^\+?[0-9\s-]{7,20}$/.test(customerPhone)
-          ? 'Enter a valid phone number.'
+        : !phoneMatch
+          ? 'Enter a valid 10-digit mobile number.'
           : null) ||
       validateName(addressLine1, 'Flat / house number') ||
       (!addressLine2
@@ -681,7 +685,7 @@ export async function createOrder(prevState, formData) {
       const order = await Order.create({
         customerName,
         customerEmail: email,
-        customerPhone,
+        customerPhone: `+91${phoneMatch[1]}`,
         deliveryAddress: `${addressLine1}, ${addressLine2}${landmark ? `, Landmark: ${landmark}` : ''}, ${city}, ${state} - ${pincode}`,
         addressLine1,
         addressLine2,
