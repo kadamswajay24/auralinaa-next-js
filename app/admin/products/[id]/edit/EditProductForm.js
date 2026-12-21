@@ -96,7 +96,7 @@ export default function EditProductPage({ params, product }) {
                     <p className="text-sm text-gray-500">
                         {product.image ? 'Click to replace image' : 'Click to upload image'}
                     </p>
-                    <p className="text-xs text-gray-400">PNG, JPG up to 5MB</p>
+                    <p className="text-xs text-gray-400">JPG, PNG, WebP, AVIF or GIF up to 5MB</p>
                 </div>
             </div>
           </div>

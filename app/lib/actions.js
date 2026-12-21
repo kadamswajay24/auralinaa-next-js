@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 
 const SUPER_ADMIN_EMAIL = 'admin@auralinaa.com';
 
@@ -123,6 +124,53 @@ async function isRateLimited(action, email) {
   return entry.count > RATE_LIMIT;
 }
 
+// --- Product image uploads ---
+// The extension is derived from the file's actual bytes (magic numbers),
+// never from the client-supplied filename or MIME type, and the stored
+// filename is a random UUID -- so neither path traversal nor disguised
+// content (e.g. HTML renamed to .png) can get through.
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+function detectImageExtension(buffer) {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  const head = buffer.subarray(0, 12).toString('latin1');
+  if (head.startsWith('GIF87a') || head.startsWith('GIF89a')) return 'gif';
+  if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return 'webp';
+  if (head.slice(4, 8) === 'ftyp' && ['avif', 'avis'].includes(head.slice(8, 12))) return 'avif';
+  return null;
+}
+
+async function saveProductImage(imageFile) {
+  if (!imageFile) return { path: null };
+  if (typeof imageFile === 'string' || typeof imageFile.arrayBuffer !== 'function') {
+    return { error: 'Upload a valid image file.' };
+  }
+  if (!imageFile.size) return { path: null };
+  if (imageFile.size > MAX_IMAGE_BYTES) return { error: 'Image must be 5MB or smaller.' };
+
+  const buffer = Buffer.from(await imageFile.arrayBuffer());
+  const extension = detectImageExtension(buffer);
+  if (!extension) return { error: 'Only JPG, PNG, WebP, AVIF or GIF images are allowed.' };
+
+  const filename = `${randomUUID()}.${extension}`;
+  const uploadDir = path.join(process.cwd(), 'public', 'uploads');
+  await fs.promises.mkdir(uploadDir, { recursive: true });
+  await fs.promises.writeFile(path.join(uploadDir, filename), buffer);
+  return { path: `/uploads/${filename}` };
+}
+
+async function removeUploadedImage(imagePath) {
+  if (!imagePath || !imagePath.startsWith('/uploads/')) return;
+  const filename = path.basename(imagePath);
+  try {
+    await fs.promises.unlink(path.join(process.cwd(), 'public', 'uploads', filename));
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('Failed to remove uploaded image:', err);
+  }
+}
+
 export async function addProduct(prevState, formData) {
   try {
     if (!(await requireAdmin())) {
@@ -134,24 +182,15 @@ export async function addProduct(prevState, formData) {
 
     await dbConnect();
 
-    const imageFile = formData.get('image');
+    const saved = await saveProductImage(formData.get('image'));
+    if (saved.error) return { message: saved.error };
 
-    let imagePath = null;
-
-    if (imageFile && imageFile.size > 0) {
-      const buffer = Buffer.from(await imageFile.arrayBuffer());
-      const filename = Date.now() + '-' + imageFile.name.replaceAll(' ', '_');
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads');
-      
-      if (!fs.existsSync(uploadDir)) {
-        fs.mkdirSync(uploadDir, { recursive: true });
-      }
-
-      fs.writeFileSync(path.join(uploadDir, filename), buffer);
-      imagePath = `/uploads/${filename}`;
+    try {
+      await Product.create({ ...parsed.data, image: saved.path });
+    } catch (createError) {
+      await removeUploadedImage(saved.path);
+      throw createError;
     }
-
-    await Product.create({ ...parsed.data, image: imagePath });
 
     revalidatePath('/admin/products');
     revalidatePath('/');
@@ -169,7 +208,9 @@ export async function deleteProduct(id) {
     }
 
     await dbConnect();
+    const existing = await Product.findById(id).lean();
     await Product.findByIdAndDelete(id);
+    if (existing) await removeUploadedImage(existing.image);
     revalidatePath('/admin/products');
     revalidatePath('/');
   } catch (error) {
@@ -205,23 +246,22 @@ export async function updateProduct(id, prevState, formData) {
 
     await dbConnect();
 
-    const imageFile = formData.get('image');
+    const existing = await Product.findById(id).lean();
+    if (!existing) return { message: 'Product not found.' };
+
+    const saved = await saveProductImage(formData.get('image'));
+    if (saved.error) return { message: saved.error };
+
     const updateData = { ...parsed.data };
+    if (saved.path) updateData.image = saved.path;
 
-    if (imageFile && imageFile.size > 0) {
-      const buffer = Buffer.from(await imageFile.arrayBuffer());
-      const filename = Date.now() + '-' + imageFile.name.replaceAll(' ', '_');
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads');
-      
-      if (!fs.existsSync(uploadDir)) {
-        fs.mkdirSync(uploadDir, { recursive: true });
-      }
-
-      fs.writeFileSync(path.join(uploadDir, filename), buffer);
-      updateData.image = `/uploads/${filename}`;
+    try {
+      await Product.findByIdAndUpdate(id, updateData);
+    } catch (updateError) {
+      await removeUploadedImage(saved.path);
+      throw updateError;
     }
-
-    await Product.findByIdAndUpdate(id, updateData);
+    if (saved.path) await removeUploadedImage(existing.image);
 
     revalidatePath('/admin/products');
     revalidatePath('/');

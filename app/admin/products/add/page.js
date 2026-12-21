@@ -83,7 +83,7 @@ export default function AddProductPage() {
                 <div className="space-y-2 pointer-events-none">
                     <i className="fas fa-cloud-upload-alt text-3xl text-gray-400"></i>
                     <p className="text-sm text-gray-500">Click to upload or drag and drop</p>
-                    <p className="text-xs text-gray-400">PNG, JPG up to 5MB</p>
+                    <p className="text-xs text-gray-400">JPG, PNG, WebP, AVIF or GIF up to 5MB</p>
                 </div>
             </div>
           </div>
