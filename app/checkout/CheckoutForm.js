@@ -217,8 +217,28 @@ export default function CheckoutForm({ userName, userEmail }) {
           </div>
           <div>
             <label htmlFor="phone" className={labelClassName}>Phone number</label>
-            <input id="phone" name="phone" type="tel" autoComplete="tel" required minLength={10} maxLength={20} title="Enter a 10-digit mobile number, with country code if you have one" className={inputClassName} placeholder="+91 98765 43210" />
-            <p className="mt-1 text-xs text-ink-400">10-digit mobile, or +91 followed by 10 digits</p>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              required
+              minLength={10}
+              pattern="[6-9][0-9]{9}"
+              title="Enter a 10-digit mobile number starting with 6, 7, 8, or 9"
+              onInput={(event) => {
+                let digits = event.target.value.replace(/\D/g, '');
+                if (digits.length > 10) {
+                  if (digits.startsWith('91')) digits = digits.slice(2);
+                  else if (digits.startsWith('0')) digits = digits.slice(1);
+                }
+                event.target.value = digits.slice(0, 10);
+              }}
+              className={inputClassName}
+              placeholder="9876543210"
+            />
+            <p className="mt-1 text-xs text-ink-400">10-digit mobile number</p>
           </div>
         </div>
 
