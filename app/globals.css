@@ -1,17 +1,27 @@
 @import "tailwindcss";
 
 @theme {
+  /* Brand dark surfaces */
   --color-navy: #2c3e50;
   --color-dark-blue: #1e3a5f;
-  --color-coral: #f05a6e;
-  --color-coral-dark: #d63346;
-  
+
+  /* Accent (darkened from brand coral so text on/uses of it pass 4.5:1) */
+  --color-coral: #c22e44;
+  --color-coral-dark: #b32437;
+
+  /* Ink-tinted neutral ramp (world: harbor at dawn) */
+  --color-ink-50: #f5f7fa;
+  --color-ink-100: #eaeef4;
+  --color-ink-400: #6b7487;
+  --color-ink-600: #4b5565;
+  --color-ink-900: #111827;
+  --color-ink-950: #0b0d14;
+
   --font-outfit: var(--font-outfit);
-  --font-dancing: var(--font-dancing);
 }
 
 body {
-  background-color: #ffffff;
-  color: #000000;
+  background-color: #f5f7fa;
+  color: #111827;
   font-family: var(--font-outfit), sans-serif;
 }

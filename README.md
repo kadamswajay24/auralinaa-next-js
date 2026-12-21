@@ -26,11 +26,11 @@ Users with the `admin` role can access `/admin`. The admin area includes:
 
 This repository is an early-stage storefront foundation, not a finished online shop:
 
-- “Add to Cart” is a visual button only. There is no cart state, order submission, checkout, payment processing, shipping workflow, or order database model.
+- “Add to Cart” is a disabled button. There is no cart state, order submission, checkout, payment processing, shipping workflow, or order database model.
 - The Orders page does not display persisted orders; there are no order or revenue metrics.
 - There is no operational traceability ledger, supplier integration, catch-origin record, certification verification, or reporting workflow. Product certification labels are entered as catalog data.
 - There is no customer profile, account recovery, or complete account-security workflow.
-- The landing-page story and impact statistics are static content and should be verified and updated by the business before being treated as factual reporting.
+- The landing-page story content is static and should be verified and updated by the business before being treated as factual reporting.
 
 ## Technology
 
@@ -104,7 +104,7 @@ Product image uploads are written to an `uploads/` directory on the application 
 ## Data model overview
 
 - **Product** (`models/Product.js`): name, price, category, description, unit, image path, icon, certification label, stock state, and stock quantity. Mongoose timestamps record creation and update times.
-- **User** (`models/User.js`): name, unique email, password value, role (`user` or `admin`), and timestamps.
+- **User** (`models/User.js`): name, unique email, bcrypt password hash (`select: false`), role (`user` or `admin`), and timestamps.
 
 There is currently no Order model. The sample catalog lives in `scripts/seed-products.js`; the public home page reads the actual catalog from MongoDB.
 
@@ -152,8 +152,8 @@ npm run lint   # Run ESLint
 
 ## Security and production readiness
 
-**Do not use this application with real customer credentials or payments as-is.** The credentials flow currently stores and compares passwords as plain text rather than hashing them. Before production use, implement a secure password hashing and migration strategy; review every server action and authorization boundary; validate and rate-limit user input; configure secure secrets, database access, backups, and durable media storage; and add privacy, monitoring, and operational safeguards. Any real commerce release also needs a properly secured order lifecycle, payment integration, and shipping/customer support processes. Never commit `.env` or expose database credentials.
+**Do not use this application with real customer credentials or payments as-is.** Passwords are bcrypt-hashed (Mongoose pre-save hook) with transparent migration of legacy plain-text records on their next successful login, server actions re-check roles against the database, and auth/product inputs are validated with best-effort in-memory rate limiting. Before production use, still: force-reset dormant legacy plain-text accounts, move rate limiting to a shared store, configure secure secrets, database access, backups, and durable media storage (object storage for uploads), and add privacy, monitoring, and operational safeguards. Any real commerce release also needs a properly secured order lifecycle, payment integration, and shipping/customer support processes. Never commit `.env` or expose database credentials.
 
 ## Contributing
 
-Use a feature branch, run `npm run lint` and `npm run build`, and include any required environment, database, or deployment changes in the pull request description. The current lint command may report pre-existing issues; call those out separately from issues introduced by your change.
+Use a feature branch, run `npm run lint` and `npm run build`, and include any required environment, database, or deployment changes in the pull request description.
