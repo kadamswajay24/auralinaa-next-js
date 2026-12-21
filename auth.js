@@ -2,7 +2,7 @@ import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { authConfig } from './auth.config';
 import dbConnect from './lib/db';
-import User from './models/User';
+import { findUserByEmail, isBcryptHash, normalizeEmail, verifyPassword } from './models/User';
 
 export const { auth, signIn, signOut, handlers } = NextAuth({
   ...authConfig,
@@ -13,17 +13,44 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
         await dbConnect();
 
         try {
-          const user = await User.findOne({ email: credentials.email });
-          
+          const email = normalizeEmail(credentials?.email);
+          const password = credentials?.password;
+          if (!email || typeof password !== 'string' || !password) return null;
+
+          const user = await findUserByEmail(email, { includePassword: true });
           if (!user) return null;
-          
-          // Simple password check (should use bcrypt in production)
-          if (user.password !== credentials.password) return null;
+
+          const isLegacyPassword = !isBcryptHash(user.password);
+          const passwordValid = await verifyPassword(user.password, password);
+          if (!passwordValid) return null;
+
+          // Transparent migration: re-hash legacy plain-text passwords and
+          // normalize mixed-case emails on successful sign-in. The User
+          // pre-save hook performs the actual hashing.
+          const normalizedEmail = normalizeEmail(user.email);
+          let migrated = false;
+          if (isLegacyPassword) {
+            user.password = password;
+            // Same value as loaded, so force the pre-save hook to re-hash it
+            user.markModified('password');
+            migrated = true;
+          }
+          if (normalizedEmail !== user.email) {
+            user.email = normalizedEmail;
+            migrated = true;
+          }
+          if (migrated) {
+            try {
+              await user.save();
+            } catch (migrationError) {
+              console.error('Failed to migrate legacy credentials:', migrationError);
+            }
+          }
 
           return {
             id: user._id.toString(),
             name: user.name,
-            email: user.email,
+            email: normalizedEmail,
             role: user.role,
           };
 

@@ -87,6 +87,8 @@ export default function AddUserModal({ isSuperAdmin }) {
                   name="password"
                   type="password"
                   required
+                  minLength={8}
+                  maxLength={72}
                   placeholder="••••••••"
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-800 focus:outline-none focus:border-coral focus:ring-1 focus:ring-coral"
                 />

@@ -1,24 +1,139 @@
 'use server';
 
-import { signIn, signOut } from '@/auth';
+import { auth, signIn, signOut } from '@/auth';
 import { AuthError } from 'next-auth';
 import dbConnect from '@/lib/db';
-import User from '@/models/User';
+import User, { findUserByEmail, normalizeEmail, verifyPassword } from '@/models/User';
 import Product from '@/models/Product';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import fs from 'fs';
 import path from 'path';
 
+const SUPER_ADMIN_EMAIL = 'admin@auralinaa.com';
+
+// Server actions are directly callable endpoints, so every privileged
+// action must check the session itself -- middleware alone is not enough.
+async function requireAdmin() {
+  const session = await auth();
+  return session?.user?.role === 'admin' ? session : null;
+}
+
+async function requireSuperAdmin() {
+  const session = await auth();
+  return session?.user?.email === SUPER_ADMIN_EMAIL ? session : null;
+}
+
+// --- Input validation (never trust client-side constraints) ---
+
+function asTrimmedString(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function validateName(value, label = 'Name') {
+  const name = asTrimmedString(value);
+  if (!name) return `${label} is required.`;
+  if (name.length > 60) return `${label} must be 60 characters or fewer.`;
+  return null;
+}
+
+function validateEmail(normalizedEmail) {
+  if (!normalizedEmail) return 'Email is required.';
+  if (normalizedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return 'Enter a valid email address.';
+  }
+  return null;
+}
+
+function validateNewPassword(password) {
+  if (typeof password !== 'string' || !password) return 'Password is required.';
+  if (password.length < 8) return 'Password must be at least 8 characters.';
+  // bcrypt only uses the first 72 bytes; reject longer instead of truncating
+  if (Buffer.byteLength(password, 'utf8') > 72) return 'Password must be 72 bytes or fewer.';
+  return null;
+}
+
+const PRODUCT_CATEGORIES = ['Fish', 'Prawns', 'Crabs', 'Lobster', 'Squid', 'Shellfish'];
+
+function parseProductForm(formData) {
+  const name = asTrimmedString(formData.get('name'));
+  const category = asTrimmedString(formData.get('category'));
+  const description = asTrimmedString(formData.get('description'));
+  const unit = asTrimmedString(formData.get('unit')) || '/kg';
+  const certification = asTrimmedString(formData.get('certification'));
+  const price = Number(formData.get('price'));
+  const stockRaw = formData.get('stockQuantity');
+  const stockQuantity = stockRaw === null || stockRaw === '' ? 0 : Number(stockRaw);
+
+  if (!name) return { error: 'Product name is required.' };
+  if (name.length > 60) return { error: 'Product name must be 60 characters or fewer.' };
+  if (!Number.isFinite(price) || price <= 0) return { error: 'Enter a valid price greater than 0.' };
+  if (!PRODUCT_CATEGORIES.includes(category)) return { error: 'Select a valid category.' };
+  if (!description) return { error: 'Description is required.' };
+  if (description.length > 2000) return { error: 'Description must be 2000 characters or fewer.' };
+  if (unit.length > 20) return { error: 'Unit must be 20 characters or fewer.' };
+  if (certification.length > 60) return { error: 'Certification must be 60 characters or fewer.' };
+  if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
+    return { error: 'Stock quantity must be a whole number of 0 or more.' };
+  }
+
+  return {
+    data: {
+      name,
+      price,
+      category,
+      description,
+      unit,
+      certification,
+      stockQuantity,
+      inStock: stockQuantity > 0,
+    },
+  };
+}
+
+// --- Rate limiting (best-effort, per-instance; use a shared store in prod) ---
+
+const RATE_LIMIT = 10;
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const rateLimitAttempts = new Map();
+
+async function isRateLimited(action, email) {
+  let ip = 'unknown';
+  try {
+    const h = await headers();
+    ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'unknown';
+  } catch {
+    // headers unavailable; fall back to email-only keying
+  }
+  const key = `${action}:${ip}:${normalizeEmail(email)}`;
+  const now = Date.now();
+
+  if (rateLimitAttempts.size > 1000) {
+    for (const [k, entry] of rateLimitAttempts) {
+      if (entry.resetAt <= now) rateLimitAttempts.delete(k);
+    }
+  }
+
+  const entry = rateLimitAttempts.get(key);
+  if (!entry || entry.resetAt <= now) {
+    rateLimitAttempts.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_LIMIT;
+}
+
 export async function addProduct(prevState, formData) {
   try {
+    if (!(await requireAdmin())) {
+      return { message: 'Access denied. Admin privileges required.' };
+    }
+
+    const parsed = parseProductForm(formData);
+    if (parsed.error) return { message: parsed.error };
+
     await dbConnect();
-    
-    const name = formData.get('name');
-    const price = formData.get('price');
-    const category = formData.get('category');
-    const description = formData.get('description');
-    const unit = formData.get('unit');
-    const certification = formData.get('certification');
+
     const imageFile = formData.get('image');
 
     let imagePath = null;
@@ -36,17 +151,7 @@ export async function addProduct(prevState, formData) {
       imagePath = `/uploads/${filename}`;
     }
 
-    await Product.create({
-      name,
-      price,
-      category,
-      description,
-      unit,
-      certification,
-      stockQuantity: Number(formData.get('stockQuantity') || 0),
-      inStock: Number(formData.get('stockQuantity') || 0) > 0,
-      image: imagePath,
-    });
+    await Product.create({ ...parsed.data, image: imagePath });
 
     revalidatePath('/admin/products');
     revalidatePath('/');
@@ -59,6 +164,10 @@ export async function addProduct(prevState, formData) {
 
 export async function deleteProduct(id) {
   try {
+    if (!(await requireAdmin())) {
+      throw new Error('Access denied.');
+    }
+
     await dbConnect();
     await Product.findByIdAndDelete(id);
     revalidatePath('/admin/products');
@@ -71,6 +180,10 @@ export async function deleteProduct(id) {
 
 export async function toggleProductStock(id, inStock) {
   try {
+    if (!(await requireAdmin())) {
+      throw new Error('Access denied.');
+    }
+
     await dbConnect();
     await Product.findByIdAndUpdate(id, { inStock });
     revalidatePath('/admin/products');
@@ -83,27 +196,17 @@ export async function toggleProductStock(id, inStock) {
 
 export async function updateProduct(id, prevState, formData) {
   try {
-    await dbConnect();
-    
-    const name = formData.get('name');
-    const price = formData.get('price');
-    const category = formData.get('category');
-    const description = formData.get('description');
-    const unit = formData.get('unit');
-    const certification = formData.get('certification');
-    const stockQuantity = Number(formData.get('stockQuantity') || 0);
-    const imageFile = formData.get('image');
+    if (!(await requireAdmin())) {
+      return { message: 'Access denied. Admin privileges required.' };
+    }
 
-    const updateData = {
-      name,
-      price,
-      category,
-      description,
-      unit,
-      certification,
-      stockQuantity,
-      inStock: stockQuantity > 0,
-    };
+    const parsed = parseProductForm(formData);
+    if (parsed.error) return { message: parsed.error };
+
+    await dbConnect();
+
+    const imageFile = formData.get('image');
+    const updateData = { ...parsed.data };
 
     if (imageFile && imageFile.size > 0) {
       const buffer = Buffer.from(await imageFile.arrayBuffer());
@@ -131,6 +234,16 @@ export async function updateProduct(id, prevState, formData) {
 
 export async function authenticate(prevState, formData) {
   try {
+    const email = formData.get('email');
+    const password = formData.get('password');
+
+    if (await isRateLimited('login', email)) {
+      return 'Too many sign-in attempts. Please try again later.';
+    }
+    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+      return 'Invalid credentials.';
+    }
+
     await signIn('credentials', formData);
   } catch (error) {
     if (error instanceof AuthError) {
@@ -146,15 +259,28 @@ export async function authenticate(prevState, formData) {
 }
 
 export async function authenticateAdmin(prevState, formData) {
-  const { email, password } = Object.fromEntries(formData);
-  
+  const { email: rawEmail, password } = Object.fromEntries(formData);
+  const email = normalizeEmail(rawEmail);
+
   try {
+    if (await isRateLimited('admin-login', email)) {
+      return 'Too many sign-in attempts. Please try again later.';
+    }
+    if (!email || typeof password !== 'string' || !password) {
+      return 'Invalid admin credentials.';
+    }
+
     await dbConnect();
-    // Pre-check role before attempting sign-in to give better error message
-    // and prevent non-admins from logging in via this route
-    const user = await User.findOne({ email });
-    
-    if (user && user.role !== 'admin') {
+
+    // Verify the password first: account existence and role must never be
+    // revealed to someone who doesn't hold the credentials. Unknown emails
+    // return the same message (and timing cost) as a wrong password.
+    const user = await findUserByEmail(email, { includePassword: true });
+    const passwordValid = await verifyPassword(user?.password, password);
+    if (!user || !passwordValid) {
+      return 'Invalid admin credentials.';
+    }
+    if (user.role !== 'admin') {
       return 'Access denied. Admin privileges required.';
     }
 
@@ -177,12 +303,21 @@ export async function authenticateAdmin(prevState, formData) {
 }
 
 export async function register(prevState, formData) {
-  const { name, email, password } = Object.fromEntries(formData);
+  const { name: rawName, email: rawEmail, password } = Object.fromEntries(formData);
+  const name = asTrimmedString(rawName);
+  const email = normalizeEmail(rawEmail);
 
   try {
+    if (await isRateLimited('register', email)) {
+      return 'Too many attempts. Please try again later.';
+    }
+
+    const validationError = validateName(name) || validateEmail(email) || validateNewPassword(password);
+    if (validationError) return validationError;
+
     await dbConnect();
-    
-    const existingUser = await User.findOne({ email });
+
+    const existingUser = await findUserByEmail(email);
     if (existingUser) {
       return 'User already exists.';
     }
@@ -208,31 +343,38 @@ export async function register(prevState, formData) {
   }
 }
 
-const SUPER_ADMIN_EMAIL = 'admin@auralinaa.com';
-
 export async function handleSignOut() {
     await signOut();
 }
 
 export async function createUserByAdmin(prevState, formData) {
-  const name = formData.get('name');
-  const email = formData.get('email');
+  const name = asTrimmedString(formData.get('name'));
   const password = formData.get('password');
   const requestedRole = formData.get('role') || 'user';
 
   try {
-    const session = await auth();
-    const isSuperAdmin = session?.user?.email === SUPER_ADMIN_EMAIL;
+    const session = await requireAdmin();
+    if (!session) {
+      return { error: 'Access denied. Admin privileges required.' };
+    }
 
-    // Only Super Admin can create Admin accounts
-    let role = requestedRole;
-    if (requestedRole === 'admin' && !isSuperAdmin) {
+    const isSuperAdmin = session.user.email === SUPER_ADMIN_EMAIL;
+
+    // Only Super Admin can create Admin accounts; anything else is a User
+    const role = requestedRole === 'admin' ? 'admin' : 'user';
+    if (role === 'admin' && !isSuperAdmin) {
       return { error: 'Only the Super Admin (admin@auralinaa.com) can create Admin accounts.' };
+    }
+
+    const email = normalizeEmail(formData.get('email'));
+    const validationError = validateName(name) || validateEmail(email) || validateNewPassword(password);
+    if (validationError) {
+      return { error: validationError };
     }
 
     await dbConnect();
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await findUserByEmail(email);
     if (existingUser) {
       return { error: 'User with this email already exists.' };
     }
@@ -248,13 +390,11 @@ export async function createUserByAdmin(prevState, formData) {
 
 export async function toggleUserRole(userId, currentRole) {
   try {
-    const session = await auth();
-    const currentUserEmail = session?.user?.email;
-    const isSuperAdmin = currentUserEmail === SUPER_ADMIN_EMAIL;
-
-    if (!isSuperAdmin) {
+    const session = await requireSuperAdmin();
+    if (!session) {
       return { error: 'Only the Super Admin (admin@auralinaa.com) can change user roles.' };
     }
+    const currentUserEmail = session.user.email;
 
     await dbConnect();
 
@@ -285,8 +425,11 @@ export async function toggleUserRole(userId, currentRole) {
 
 export async function deleteUser(userId) {
   try {
-    const session = await auth();
-    const currentUserEmail = session?.user?.email;
+    const session = await requireAdmin();
+    if (!session) {
+      return { error: 'Access denied. Admin privileges required.' };
+    }
+    const currentUserEmail = session.user.email;
 
     await dbConnect();
 

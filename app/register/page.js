@@ -57,7 +57,8 @@ export default function RegisterPage() {
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={6}
+                minLength={8}
+                maxLength={72}
                 className="w-full px-4 py-3 mt-1 bg-white/10 border border-white/10 rounded-lg focus:ring-2 focus:ring-coral focus:border-transparent outline-none transition-all text-white placeholder-blue-300/50"
                 placeholder="••••••••"
               />
