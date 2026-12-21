@@ -95,7 +95,7 @@ function LoginForm() {
         
         <div className="text-center text-sm border-t border-white/10 pt-6">
             <p className="text-blue-200">
-                Don't have an account?{' '}
+                Don&apos;t have an account?{' '}
                 <a href="/register" className="font-bold text-coral hover:text-white transition-colors">
                     Register here
                 </a>
