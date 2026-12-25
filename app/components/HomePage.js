@@ -239,11 +239,11 @@ export default function HomePage({ user, products }) {
       {/* Catalog Section */}
       <section id="catalog" className="py-20 md:py-24 px-6 md:px-12 bg-white">
         <div className="container mx-auto">
-          <h2 className="text-3xl md:text-4xl font-medium text-ink-900 mb-4">Our selection</h2>
-          <p className="text-ink-600 mb-12 max-w-2xl">Sustainably sourced seafood, delivered fresh to your doorstep.</p>
+          <h2 className="text-center text-3xl md:text-4xl font-medium text-ink-900 mb-4">Our selection</h2>
+          <p className="text-center text-ink-600 mb-12 max-w-2xl mx-auto">Sustainably sourced seafood, delivered fresh to your doorstep.</p>
 
           {products.length === 0 && (
-            <p className="text-ink-600 mb-12">Our catalog is being updated — please check back soon.</p>
+            <p className="text-center text-ink-600 mb-12">Our catalog is being updated — please check back soon.</p>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -315,9 +315,9 @@ export default function HomePage({ user, products }) {
 
       {/* Sustainability Section */}
       <section id="sustainability" className="py-20 md:py-24 px-6 md:px-12 bg-navy text-white">
-        <div className="container mx-auto">
+        <div className="container mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-medium">Sustainability first</h2>
-          <p className="mt-4 text-lg text-slate-300 max-w-3xl leading-relaxed">
+          <p className="mt-4 text-lg text-slate-300 max-w-3xl mx-auto leading-relaxed">
             We are committed to sustainable fishing practices that protect marine ecosystems while supporting coastal communities. Every product in our catalog is sourced with strict environmental and ethical standards.
           </p>
         </div>
@@ -346,7 +346,7 @@ export default function HomePage({ user, products }) {
       {/* Contact Section */}
       <section id="contact" className="py-20 md:py-24 px-6 md:px-12 bg-ink-50">
         <div className="container mx-auto max-w-4xl">
-          <h2 className="text-3xl md:text-4xl font-medium text-ink-900 mb-10">Contact us</h2>
+          <h2 className="text-center text-3xl md:text-4xl font-medium text-ink-900 mb-10">Contact us</h2>
 
           <div className="grid md:grid-cols-2 gap-6">
             <div className="bg-white p-6 rounded-2xl border border-ink-900/10">
@@ -401,7 +401,7 @@ export default function HomePage({ user, products }) {
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-8 text-slate-400 text-sm">
+          <div className="border-t border-white/10 pt-8 text-center text-slate-400 text-sm">
             <p>&copy; {new Date().getFullYear()} Auralinaa Foods. All rights reserved.</p>
           </div>
         </div>

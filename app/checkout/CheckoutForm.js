@@ -384,7 +384,7 @@ export default function CheckoutForm({ userName, userEmail }) {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full sm:w-auto bg-coral hover:bg-coral-dark text-white rounded-lg px-6 py-3 text-base font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        className="w-full bg-coral hover:bg-coral-dark text-white rounded-lg px-6 py-3 text-base font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
       >
         {isPending && <Loader2 size={18} className="animate-spin" />}
         {isPending ? 'Placing order' : 'Place order — pay on delivery'}

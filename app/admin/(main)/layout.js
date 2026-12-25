@@ -83,7 +83,7 @@ export default async function AdminLayout({ children }) {
           </nav>
         </div>
 
-        <div className="p-6 md:p-8">
+        <div className="mx-auto max-w-[1440px] p-6 md:p-8">
             {children}
         </div>
       </main>
