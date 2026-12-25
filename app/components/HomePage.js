@@ -165,11 +165,11 @@ export default function HomePage({ user, products }) {
         </div>
 
         <div className="relative z-10 container mx-auto px-6 md:px-12 w-full">
-          <div className="max-w-2xl">
+          <div className="max-w-3xl mx-auto text-center">
             <h1 className="text-5xl md:text-6xl lg:text-7xl font-medium leading-[1.05]">
               Seafood from Taloja&rsquo;s fishing boats
             </h1>
-            <p className="mt-5 text-lg md:text-xl text-slate-200 max-w-xl leading-relaxed">
+            <p className="mt-5 text-lg md:text-xl text-slate-200 max-w-xl mx-auto leading-relaxed">
               Catch bought directly from coastal fishermen, priced by the kilo and delivered fresh.
             </p>
             <Link
@@ -211,7 +211,7 @@ export default function HomePage({ user, products }) {
       {/* Offerings Section */}
       <section id="products" className="py-20 md:py-24 px-6 md:px-12 bg-ink-50">
         <div className="container mx-auto">
-          <h2 className="text-3xl md:text-4xl font-medium text-ink-900 mb-12">What we offer</h2>
+          <h2 className="text-center text-3xl md:text-4xl font-medium text-ink-900 mb-12">What we offer</h2>
 
           <div className="grid md:grid-cols-3 gap-6">
             <div className="bg-white p-6 rounded-2xl border border-ink-900/10 transition-colors hover:border-ink-900/25">
