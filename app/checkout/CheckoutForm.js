@@ -36,7 +36,7 @@ function applyNominatimResult(result, setters) {
   setters.setPincode(pinMatch ? pinMatch[0] : '');
 }
 
-export default function CheckoutForm({ userName, userEmail }) {
+export default function CheckoutForm({ userName, userEmail, initialAddress = null }) {
   const cart = useSyncExternalStore(subscribeCart, readCart, getServerCart);
   // One key per checkout mount: retries/double-submits reuse it so the
   // server can return the original order instead of creating a duplicate.
@@ -47,11 +47,11 @@ export default function CheckoutForm({ userName, userEmail }) {
   );
   const [state, formAction, isPending] = useActionState(createOrder, null);
 
-  const [addressLine1, setAddressLine1] = useState('');
-  const [addressLine2, setAddressLine2] = useState('');
-  const [city, setCity] = useState('');
-  const [stateName, setStateName] = useState('');
-  const [pincode, setPincode] = useState('');
+  const [addressLine1, setAddressLine1] = useState(initialAddress?.addressLine1 || '');
+  const [addressLine2, setAddressLine2] = useState(initialAddress?.addressLine2 || '');
+  const [city, setCity] = useState(initialAddress?.city || '');
+  const [stateName, setStateName] = useState(initialAddress?.state || '');
+  const [pincode, setPincode] = useState(initialAddress?.pincode || '');
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
   const [detecting, setDetecting] = useState(false);
@@ -326,6 +326,7 @@ export default function CheckoutForm({ userName, userEmail }) {
             name="landmark"
             type="text"
             maxLength={100}
+            defaultValue={initialAddress?.landmark || ''}
             className={inputClassName}
             placeholder="Near station, hospital, or well-known shop"
           />

@@ -861,5 +861,139 @@ export async function updateOrderStatus(orderId, prevState, formData) {
   }
 }
 
+// --- Customer account ---
+
+export async function cancelMyOrder(orderId, prevState, formData) {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return { error: 'Please sign in to manage your orders.' };
+    }
+    if (!isValidId(orderId)) {
+      return { error: 'Order not found.' };
+    }
+
+    const expectedVersion = Number(formData.get('expectedVersion'));
+    const note = asTrimmedString(formData.get('note'));
+    if (note.length > 200) {
+      return { error: 'Note must be 200 characters or fewer.' };
+    }
+
+    await dbConnect();
+    const order = await Order.findById(orderId);
+    if (!order || normalizeEmail(order.customerEmail) !== user.email) {
+      return { error: 'Order not found.' };
+    }
+    if (!Number.isInteger(expectedVersion) || expectedVersion !== order.__v) {
+      return { error: 'This order was just updated elsewhere. Refresh the page and try again.' };
+    }
+    if (!['pending', 'confirmed'].includes(order.status)) {
+      return { error: `A ${order.status} order cannot be cancelled.` };
+    }
+
+    const now = new Date();
+    order.history.push({
+      field: 'status',
+      from: order.status,
+      to: 'cancelled',
+      by: user.email,
+      note: note || 'Cancelled by customer',
+      at: now,
+    });
+    order.status = 'cancelled';
+    order.cancelledAt = now;
+
+    try {
+      await order.save();
+    } catch (saveError) {
+      if (saveError.name === 'VersionError') {
+        return { error: 'This order was just updated elsewhere. Refresh the page and try again.' };
+      }
+      throw saveError;
+    }
+
+    await restoreStock(order.items.map((item) => ({ id: item.product, quantity: item.quantity })));
+
+    revalidatePath('/account');
+    revalidatePath('/account/orders');
+    revalidatePath(`/account/orders/${orderId}`);
+    revalidatePath('/');
+    revalidatePath('/admin/products');
+    revalidatePath('/admin/orders');
+    return { success: 'Order cancelled. Its items are back in stock.' };
+  } catch (error) {
+    console.error('Error cancelling order:', error);
+    return { error: 'Failed to cancel this order. Please try again.' };
+  }
+}
+
+export async function updateMyProfile(prevState, formData) {
+  try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return { error: 'Please sign in to manage your account.' };
+    }
+
+    const name = asTrimmedString(formData.get('name'));
+    const validationError = validateName(name, 'Full name');
+    if (validationError) return { error: validationError };
+
+    await dbConnect();
+    const user = await User.findById(currentUser.id);
+    if (!user) {
+      return { error: 'Account not found.' };
+    }
+    user.name = name;
+    await user.save();
+
+    revalidatePath('/account');
+    revalidatePath('/account/settings');
+    revalidatePath('/');
+    return { success: 'Profile updated.' };
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    return { error: 'Failed to update your profile.' };
+  }
+}
+
+export async function changeMyPassword(prevState, formData) {
+  try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      return { error: 'Please sign in to manage your account.' };
+    }
+
+    const currentPassword = formData.get('currentPassword');
+    const newPassword = formData.get('newPassword');
+    const confirmPassword = formData.get('confirmPassword');
+
+    if (typeof newPassword !== 'string' || newPassword !== confirmPassword) {
+      return { error: 'New passwords do not match.' };
+    }
+    const validationError = validateNewPassword(newPassword);
+    if (validationError) return { error: validationError };
+
+    await dbConnect();
+    const user = await User.findById(currentUser.id).select('+password');
+    if (!user) {
+      return { error: 'Account not found.' };
+    }
+    if (!(await verifyPassword(user.password, currentPassword))) {
+      return { error: 'Current password is incorrect.' };
+    }
+
+    // Pre-save hook hashes the new password. Existing sessions/JWTs are
+    // stateless and remain valid until they expire.
+    user.password = newPassword;
+    user.markModified('password');
+    await user.save();
+
+    return { success: 'Password changed.' };
+  } catch (error) {
+    console.error('Error changing password:', error);
+    return { error: 'Failed to change your password.' };
+  }
+}
+
 
 

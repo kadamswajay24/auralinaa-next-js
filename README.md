@@ -12,7 +12,7 @@ The larger product idea is to give customers a clear place to discover seafood a
 - A seafood catalog populated from MongoDB. Each product can include its name, category, description, price, unit, stock quantity, certification label, icon, and optional image.
 - Stock availability is displayed from the stored product quantity. Product information is managed by administrators rather than checked against a live supplier or inventory system.
 - A browser cart (local storage) and guest-capable checkout for cash on delivery, with OpenStreetMap/Nominatim address suggestions and browser geolocation (“Use my location”) to fill address, city, and pincode. Placing an order re-validates prices and stock on the server, decrements stock, and stores an order snapshot; cancelling an order in admin restocks its items.
-- Registration and credential-based sign-in for customer accounts.
+- Registration and credential-based sign-in for customer accounts, with an account section (`/account`) for order history and details, cancellation/reordering of own orders, saved addresses from past orders (the most recent is prefilled at checkout when signed in), and profile/password settings.
 
 ### Administration
 
@@ -29,7 +29,7 @@ This repository is an early-stage storefront foundation, not a finished online s
 
 - Ordering is cash on delivery only. There is no online payment processing, delivery fee or tax calculation, shipping workflow, or customer-facing order tracking.
 - There is no operational traceability ledger, supplier integration, catch-origin record, certification verification, or reporting workflow. Product certification labels are entered as catalog data.
-- There is no customer profile, account recovery, or complete account-security workflow.
+- There is no account-recovery (password reset) workflow, and changing a password does not revoke other existing sessions.
 - The landing-page story content is static and should be verified and updated by the business before being treated as factual reporting.
 
 ## Technology
@@ -117,6 +117,11 @@ The sample catalog lives in `scripts/seed-products.js`; the public home page rea
 | `/register` | Create a customer account |
 | `/login` | Sign in with email and password |
 | `/checkout` | Cash-on-delivery checkout for the browser cart |
+| `/account` | Signed-in customer overview (order stats and recent orders) |
+| `/account/orders` | Signed-in customer order history |
+| `/account/orders/[id]` | Order detail with history, cancellation, and buy again |
+| `/account/addresses` | Delivery addresses saved from past orders |
+| `/account/settings` | Profile name and password settings |
 | `/admin/login` | Admin sign-in page |
 | `/admin` | Admin dashboard |
 | `/admin/products` | Browse and manage catalog products |
@@ -132,6 +137,7 @@ app/
   page.js                    Home route; reads products from MongoDB
   components/HomePage.js     Public landing page and catalog UI
   login/ register/ checkout/  Customer authentication and COD checkout pages
+  account/                    Signed-in customer account (orders, addresses, settings)
   admin/                      Admin dashboard and management screens
   api/auth/                   NextAuth route handler
   lib/actions.js              Server actions for forms and catalog operations

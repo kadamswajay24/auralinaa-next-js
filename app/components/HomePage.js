@@ -87,6 +87,7 @@ export default function HomePage({ user, products }) {
 
             {user ? (
                 <div className="flex items-center gap-4 ml-4">
+                    <Link href="/account" className="text-sm whitespace-nowrap text-slate-200 hover:text-white transition-colors">Account</Link>
                     {user.role === 'admin' && (
                         <Link href="/admin" className="text-sm whitespace-nowrap text-white bg-white/10 hover:bg-white/15 transition-colors px-3 py-1.5 rounded-lg">
                             Admin
@@ -136,6 +137,7 @@ export default function HomePage({ user, products }) {
                               </Link>
                           )}
                       </div>
+                      <Link href="/account" className="text-slate-200 hover:text-white transition-colors" onClick={() => setIsMenuOpen(false)}>Account</Link>
                       <form action={handleSignOut}>
                            <button className="text-left w-full text-slate-200 hover:text-white transition-colors">Log out</button>
                       </form>

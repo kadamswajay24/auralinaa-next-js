@@ -7,9 +7,12 @@ export const authConfig = {
       const isLoggedIn = !!auth?.user;
       const isAdmin = auth?.user?.role === 'admin';
       const isOnDashboard = nextUrl.pathname.startsWith('/dashboard'); // User dashboard (future)
+      const isOnAccount = nextUrl.pathname.startsWith('/account');
       const isOnAdminPanel = nextUrl.pathname.startsWith('/admin');
 
-      if (isOnAdminPanel) {
+      if (isOnAccount) {
+        return isLoggedIn;
+      } else if (isOnAdminPanel) {
         if (isAdmin) return true;
         // Allow access to admin login page
         if (nextUrl.pathname === '/admin/login') return true;
