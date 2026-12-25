@@ -356,13 +356,8 @@ export default function HomePage({ user, products }) {
           <p className="mt-4 text-lg text-slate-300 max-w-3xl mx-auto leading-relaxed">
             We are committed to sustainable fishing practices that protect marine ecosystems while supporting coastal communities. Every product in our catalog is sourced with strict environmental and ethical standards.
           </p>
-        </div>
-      </section>
 
-      {/* Impact Section */}
-      <section className="py-16 px-6 md:px-12 bg-dark-blue text-white">
-        <div className="container mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+          <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-8 text-left">
             <div className="border-t border-white/15 pt-4">
               <h3 className="text-base font-medium">Fishermen empowerment</h3>
             </div>
