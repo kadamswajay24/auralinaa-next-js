@@ -181,7 +181,7 @@ export default function HomePage({ user, products }) {
       </nav>
 
       {/* Hero Section */}
-      <section id="home" className="relative min-h-[560px] lg:min-h-[640px] flex items-center text-white">
+      <section id="home" className="relative min-h-[calc(100svh_-_4rem)] flex items-center text-white">
         <div className="absolute inset-0 z-0">
           <Image
             src="https://images.unsplash.com/photo-1524704654690-b56c05c78a00?q=80&w=2069&auto=format&fit=crop"
@@ -213,7 +213,7 @@ export default function HomePage({ user, products }) {
       </section>
 
       {/* About Section */}
-      <section id="about" className="py-20 md:py-24 px-6 md:px-12 bg-white">
+      <section id="about" className="scroll-mt-16 py-20 md:py-24 px-6 md:px-12 bg-white">
         <div className="container mx-auto grid md:grid-cols-2 gap-12 items-center">
           <div className="relative h-[400px] md:h-[480px] rounded-2xl overflow-hidden">
             <Image
@@ -239,7 +239,7 @@ export default function HomePage({ user, products }) {
       </section>
 
       {/* Offerings Section */}
-      <section id="products" className="py-20 md:py-24 px-6 md:px-12 bg-ink-50">
+      <section id="products" className="scroll-mt-16 py-20 md:py-24 px-6 md:px-12 bg-ink-50">
         <div className="container mx-auto">
           <h2 className="text-center text-3xl md:text-4xl font-medium text-ink-900 mb-12">What we offer</h2>
 
@@ -269,7 +269,7 @@ export default function HomePage({ user, products }) {
       </section>
 
       {/* Catalog Section */}
-      <section id="catalog" className="py-20 md:py-24 px-6 md:px-12 bg-white">
+      <section id="catalog" className="scroll-mt-16 py-20 md:py-24 px-6 md:px-12 bg-white">
         <div className="container mx-auto">
           <h2 className="text-center text-3xl md:text-4xl font-medium text-ink-900 mb-4">Our selection</h2>
           <p className="text-center text-ink-600 mb-12 max-w-2xl mx-auto">Sustainably sourced seafood, delivered fresh to your doorstep.</p>
@@ -346,7 +346,7 @@ export default function HomePage({ user, products }) {
       </section>
 
       {/* Sustainability Section */}
-      <section id="sustainability" className="py-20 md:py-24 px-6 md:px-12 bg-navy text-white">
+      <section id="sustainability" className="scroll-mt-16 py-20 md:py-24 px-6 md:px-12 bg-navy text-white">
         <div className="container mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-medium">Sustainability first</h2>
           <p className="mt-4 text-lg text-slate-300 max-w-3xl mx-auto leading-relaxed">
@@ -376,7 +376,7 @@ export default function HomePage({ user, products }) {
       </section>
 
       {/* Contact Section */}
-      <section id="contact" className="py-20 md:py-24 px-6 md:px-12 bg-ink-50">
+      <section id="contact" className="scroll-mt-16 py-20 md:py-24 px-6 md:px-12 bg-ink-50">
         <div className="container mx-auto max-w-4xl">
           <h2 className="text-center text-3xl md:text-4xl font-medium text-ink-900 mb-10">Contact us</h2>
 
