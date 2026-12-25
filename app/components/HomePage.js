@@ -1,5 +1,5 @@
 "use client";
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Fish, MapPin, Menu, ShoppingCart, X } from 'lucide-react';
@@ -10,6 +10,31 @@ import CartDrawer from './CartDrawer';
 export default function HomePage({ user, products }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('home');
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const sectionIds = ['home', 'about', 'products', 'contact'];
+    function onScroll() {
+      setScrolled(window.scrollY > 8);
+      const marker = window.scrollY + 160;
+      let current = 'home';
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= marker) current = id;
+      }
+      setActiveSection(current);
+    }
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  function navLinkClass(id) {
+    return `px-3 py-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+      activeSection === id ? 'text-white bg-white/10' : 'text-slate-200 hover:text-white hover:bg-white/5'
+    }`;
+  }
   const cart = useSyncExternalStore(subscribeCart, readCart, getServerCart);
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -49,7 +74,7 @@ export default function HomePage({ user, products }) {
   const cartButton = (
     <button
       onClick={() => setCartOpen(true)}
-      className="relative p-2 text-slate-200 hover:text-white transition-colors"
+      className="relative p-2 rounded-lg text-slate-200 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
       aria-label="Open cart"
     >
       <ShoppingCart size={20} />
@@ -64,54 +89,59 @@ export default function HomePage({ user, products }) {
   return (
     <main className="min-h-screen bg-ink-50">
       {/* Navigation Bar */}
-      <nav className="sticky top-0 z-50 bg-navy border-b border-white/10 text-white">
-        <div className="container mx-auto px-6 py-3 flex justify-between items-center">
-          <Link href="/" className="relative h-14 w-56 hover:opacity-80 transition-opacity">
+      <nav
+        aria-label="Primary"
+        className={`sticky top-0 z-50 bg-navy text-white transition-shadow ${scrolled ? 'shadow-lg' : 'border-b border-white/10'}`}
+      >
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link href="/" aria-label="Auralinaa Foods home" className="relative block h-10 w-40 shrink-0 hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded-lg sm:w-48">
             <Image
               src="/logo.png"
               alt="Auralinaa Foods Logo"
               fill
-              sizes="(max-width: 768px) 150px, 200px"
+              sizes="(max-width: 640px) 160px, 192px"
               className="object-contain object-left"
               priority
             />
           </Link>
 
-          <div className="hidden md:flex space-x-8 items-center text-sm">
-            <Link href="#home" className="text-slate-200 hover:text-white transition-colors">Home</Link>
-            <Link href="#about" className="text-slate-200 hover:text-white transition-colors">Story</Link>
-            <Link href="#products" className="text-slate-200 hover:text-white transition-colors">Products</Link>
-            <Link href="#contact" className="text-slate-200 hover:text-white transition-colors">Contact</Link>
+          <div className="hidden lg:flex items-center gap-1 text-sm">
+            <Link href="#home" className={navLinkClass('home')} onClick={() => setActiveSection('home')}>Home</Link>
+            <Link href="#about" className={navLinkClass('about')} onClick={() => setActiveSection('about')}>Story</Link>
+            <Link href="#products" className={navLinkClass('products')} onClick={() => setActiveSection('products')}>Products</Link>
+            <Link href="#contact" className={navLinkClass('contact')} onClick={() => setActiveSection('contact')}>Contact</Link>
 
             {cartButton}
 
             {user ? (
-                <div className="flex items-center gap-4 ml-4">
-                    <Link href="/account" className="text-sm whitespace-nowrap text-slate-200 hover:text-white transition-colors">Account</Link>
+                <div className="flex items-center gap-1 ml-2">
+                    <Link href="/account" className="px-3 py-2 rounded-lg text-sm whitespace-nowrap text-slate-200 hover:text-white hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">Account</Link>
                     {user.role === 'admin' && (
-                        <Link href="/admin" className="text-sm whitespace-nowrap text-white bg-white/10 hover:bg-white/15 transition-colors px-3 py-1.5 rounded-lg">
+                        <Link href="/admin" className="h-9 inline-flex items-center text-sm whitespace-nowrap text-white bg-white/10 hover:bg-white/15 transition-colors px-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
                             Admin
                         </Link>
                     )}
-                    <span className="text-sm whitespace-nowrap text-slate-300">Hi, {user.name}</span>
+                    <span className="hidden xl:block max-w-36 truncate text-sm text-slate-300 ml-2" title={user.name}>Hi, {user.name}</span>
                     <form action={handleSignOut}>
-                        <button className="whitespace-nowrap bg-coral hover:bg-coral-dark text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium">
+                        <button className="h-9 inline-flex items-center whitespace-nowrap bg-coral hover:bg-coral-dark text-white px-4 rounded-lg transition-colors text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
                             Log out
                         </button>
                     </form>
                 </div>
             ) : (
-                <Link href="/login" className="whitespace-nowrap bg-coral hover:bg-coral-dark text-white px-5 py-2 rounded-lg transition-colors text-sm font-medium ml-4">
+                <Link href="/login" className="h-9 inline-flex items-center whitespace-nowrap bg-coral hover:bg-coral-dark text-white px-4 rounded-lg transition-colors text-sm font-medium ml-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
                     Log in
                 </Link>
             )}
           </div>
 
-          <div className="md:hidden flex items-center gap-1">
+          <div className="flex items-center gap-1 lg:hidden">
             {cartButton}
             <button
-              className="p-2 text-white"
+              className="p-2 rounded-lg text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               aria-label="Toggle menu"
+              aria-expanded={isMenuOpen}
+              aria-controls="mobile-menu"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
               {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -121,15 +151,15 @@ export default function HomePage({ user, products }) {
 
         {/* Mobile Menu */}
         {isMenuOpen && (
-          <div className="md:hidden bg-navy border-t border-white/10">
-            <div className="flex flex-col p-6 space-y-4 text-sm">
-              <Link href="#home" className="text-slate-200 hover:text-white transition-colors" onClick={() => setIsMenuOpen(false)}>Home</Link>
-              <Link href="#about" className="text-slate-200 hover:text-white transition-colors" onClick={() => setIsMenuOpen(false)}>Story</Link>
-              <Link href="#products" className="text-slate-200 hover:text-white transition-colors" onClick={() => setIsMenuOpen(false)}>Products</Link>
-              <Link href="#contact" className="text-slate-200 hover:text-white transition-colors" onClick={() => setIsMenuOpen(false)}>Contact</Link>
+          <div id="mobile-menu" className="lg:hidden bg-navy border-t border-white/10">
+            <div className="flex flex-col p-4 space-y-1 text-sm">
+              <Link href="#home" className={navLinkClass('home')} onClick={() => { setActiveSection('home'); setIsMenuOpen(false); }}>Home</Link>
+              <Link href="#about" className={navLinkClass('about')} onClick={() => { setActiveSection('about'); setIsMenuOpen(false); }}>Story</Link>
+              <Link href="#products" className={navLinkClass('products')} onClick={() => { setActiveSection('products'); setIsMenuOpen(false); }}>Products</Link>
+              <Link href="#contact" className={navLinkClass('contact')} onClick={() => { setActiveSection('contact'); setIsMenuOpen(false); }}>Contact</Link>
               {user ? (
                   <>
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-center px-3 py-2">
                           <span className="text-slate-300">Hi, {user.name}</span>
                           {user.role === 'admin' && (
                               <Link href="/admin" className="text-sm text-white bg-white/10 px-3 py-1.5 rounded-lg">
@@ -137,13 +167,13 @@ export default function HomePage({ user, products }) {
                               </Link>
                           )}
                       </div>
-                      <Link href="/account" className="text-slate-200 hover:text-white transition-colors" onClick={() => setIsMenuOpen(false)}>Account</Link>
+                      <Link href="/account" className="px-3 py-2 rounded-lg text-slate-200 hover:text-white hover:bg-white/5 transition-colors" onClick={() => setIsMenuOpen(false)}>Account</Link>
                       <form action={handleSignOut}>
-                           <button className="text-left w-full text-slate-200 hover:text-white transition-colors">Log out</button>
+                           <button className="text-left w-full px-3 py-2 rounded-lg text-slate-200 hover:text-white hover:bg-white/5 transition-colors">Log out</button>
                       </form>
                   </>
               ) : (
-                  <Link href="/login" className="text-slate-200 hover:text-white transition-colors" onClick={() => setIsMenuOpen(false)}>Log in</Link>
+                  <Link href="/login" className="px-3 py-2 rounded-lg text-slate-200 hover:text-white hover:bg-white/5 transition-colors" onClick={() => setIsMenuOpen(false)}>Log in</Link>
               )}
             </div>
           </div>
