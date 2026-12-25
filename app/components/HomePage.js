@@ -358,17 +358,53 @@ export default function HomePage({ user, products }) {
           </p>
 
           <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-8 text-left">
-            <div className="border-t border-white/15 pt-4">
-              <h3 className="text-base font-medium">Fishermen empowerment</h3>
+            <div>
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
+                <Image
+                  src="https://images.unsplash.com/photo-1634675041632-2435d922ece3?q=80&w=800&auto=format&fit=crop"
+                  alt="Fishing boat with seagulls at sea"
+                  fill
+                  sizes="(max-width: 768px) 50vw, 25vw"
+                  className="object-cover"
+                />
+              </div>
+              <h3 className="mt-3 text-base font-medium">Fishermen empowerment</h3>
             </div>
-            <div className="border-t border-white/15 pt-4">
-              <h3 className="text-base font-medium">Traceability and quality</h3>
+            <div>
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
+                <Image
+                  src="https://images.unsplash.com/photo-1689590735625-760f8b2fa77a?q=80&w=800&auto=format&fit=crop"
+                  alt="Assorted fresh fish on display at a market"
+                  fill
+                  sizes="(max-width: 768px) 50vw, 25vw"
+                  className="object-cover"
+                />
+              </div>
+              <h3 className="mt-3 text-base font-medium">Traceability and quality</h3>
             </div>
-            <div className="border-t border-white/15 pt-4">
-              <h3 className="text-base font-medium">Ethical sourcing</h3>
+            <div>
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
+                <Image
+                  src="https://images.unsplash.com/photo-1778412500752-7bbe764ca31e?q=80&w=800&auto=format&fit=crop"
+                  alt="Seafood for sale at an outdoor market stall"
+                  fill
+                  sizes="(max-width: 768px) 50vw, 25vw"
+                  className="object-cover"
+                />
+              </div>
+              <h3 className="mt-3 text-base font-medium">Ethical sourcing</h3>
             </div>
-            <div className="border-t border-white/15 pt-4">
-              <h3 className="text-base font-medium">Ocean health</h3>
+            <div>
+              <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
+                <Image
+                  src="https://images.unsplash.com/photo-1516741539888-96b4c96adf0c?q=80&w=800&auto=format&fit=crop"
+                  alt="School of fish underwater"
+                  fill
+                  sizes="(max-width: 768px) 50vw, 25vw"
+                  className="object-cover"
+                />
+              </div>
+              <h3 className="mt-3 text-base font-medium">Ocean health</h3>
             </div>
           </div>
         </div>
