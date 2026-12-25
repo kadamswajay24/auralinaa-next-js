@@ -154,7 +154,7 @@ npm run lint   # Run ESLint
 
 ## Security and production readiness
 
-**Do not use this application with real customer credentials or payments as-is.** Passwords are bcrypt-hashed (Mongoose pre-save hook) with transparent migration of legacy plain-text records on their next successful login, server actions re-check roles against the database, and auth/product inputs are validated with best-effort in-memory rate limiting. Before production use, still: force-reset dormant legacy plain-text accounts, move rate limiting to a shared store, configure secure secrets, database access, backups, and durable media storage (object storage for uploads), and add privacy, monitoring, and operational safeguards. Any online-payment release also needs a secured payment integration, plus shipping and customer support processes around COD fulfilment. Never commit `.env` or expose database credentials.
+**Do not use this application with real customer credentials or payments as-is.** Passwords are bcrypt-hashed (Mongoose pre-save hook) with transparent migration of legacy plain-text records on their next successful login, server actions re-check roles against the database, and auth/product inputs are validated with MongoDB-backed rate limiting shared across instances (fail-open if the limiter store is unavailable). Before production use, still: force-reset dormant legacy plain-text accounts, configure secure secrets, database access, backups, and durable media storage (object storage for uploads), and add privacy, monitoring, and operational safeguards. Any online-payment release also needs a secured payment integration, plus shipping and customer support processes around COD fulfilment. Never commit `.env` or expose database credentials.
 
 ## Contributing
 

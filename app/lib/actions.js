@@ -9,6 +9,7 @@ import User, { findUserByEmail, normalizeEmail, verifyPassword } from '@/models/
 import Product from '@/models/Product';
 import Order from '@/models/Order';
 import Counter from '@/models/Counter';
+import RateLimit from '@/models/RateLimit';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import fs from 'fs';
@@ -101,11 +102,11 @@ function parseProductForm(formData) {
   };
 }
 
-// --- Rate limiting (best-effort, per-instance; use a shared store in prod) ---
+// --- Rate limiting (shared MongoDB store, works across serverless
+// instances; expired windows are removed by the resetAt TTL index) ---
 
 const RATE_LIMIT = 10;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
-const rateLimitAttempts = new Map();
 
 async function isRateLimited(action, email) {
   let ip = 'unknown';
@@ -116,21 +117,34 @@ async function isRateLimited(action, email) {
     // headers unavailable; fall back to email-only keying
   }
   const key = `${action}:${ip}:${normalizeEmail(email)}`;
-  const now = Date.now();
 
-  if (rateLimitAttempts.size > 1000) {
-    for (const [k, entry] of rateLimitAttempts) {
-      if (entry.resetAt <= now) rateLimitAttempts.delete(k);
+  try {
+    await dbConnect();
+    const now = new Date();
+
+    const active = await RateLimit.findOneAndUpdate(
+      { _id: key, resetAt: { $gt: now } },
+      { $inc: { count: 1 } },
+      { returnDocument: 'after' }
+    );
+    if (active) {
+      return active.count > RATE_LIMIT;
     }
-  }
 
-  const entry = rateLimitAttempts.get(key);
-  if (!entry || entry.resetAt <= now) {
-    rateLimitAttempts.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    // No live window: start a new one (also resets an expired document).
+    await RateLimit.findOneAndUpdate(
+      { _id: key },
+      { $set: { count: 1, resetAt: new Date(now.getTime() + RATE_WINDOW_MS) } },
+      { upsert: true, returnDocument: 'after' }
+    );
+    return false;
+  } catch (error) {
+    // Fail open: a limiter outage must not lock everyone out of sign-in
+    // (the auth/register/order DB operations themselves will still fail
+    // normally if the database is unreachable).
+    console.error('Rate limit check failed, allowing request:', error);
     return false;
   }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT;
 }
 
 // --- Product image uploads ---
