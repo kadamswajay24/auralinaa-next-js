@@ -35,7 +35,8 @@ const ProductSchema = new mongoose.Schema({
   icon: String,
   certification: String,
   inStock: Boolean,
-});
+  stockQuantity: Number,
+}, { timestamps: true });
 
 const Product = mongoose.models.Product || mongoose.model('Product', ProductSchema);
 
@@ -49,7 +50,8 @@ const products = [
     description: 'Large, fresh tiger prawns sourced from sustainable farms. Perfect for grilling and curries.',
     icon: 'fas fa-shrimp',
     certification: 'MSC Certified',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Fresh Atlantic Salmon',
@@ -59,7 +61,8 @@ const products = [
     description: 'Rich, flavorful Atlantic salmon, perfect for pan-searing or baking.',
     icon: 'fas fa-fish',
     certification: 'ASC Certified',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Jumbo Crab Meat',
@@ -69,7 +72,8 @@ const products = [
     description: 'Sweet and tender jumbo lump crab meat, ideal for crab cakes or salads.',
     icon: 'fas fa-align-center',
     certification: 'ISO 22000',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Live Lobster',
@@ -79,7 +83,8 @@ const products = [
     description: 'Premium live lobster for the ultimate seafood feast.',
     icon: 'fas fa-dragon',
     certification: 'HACCP Certified',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Sea Bass Fillet',
@@ -89,7 +94,8 @@ const products = [
     description: 'Delicate, white-fleshed sea bass fillets, boneless and ready to cook.',
     icon: 'fas fa-fish',
     certification: 'MSC Certified',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Squid Rings',
@@ -99,7 +105,8 @@ const products = [
     description: 'Cleaned and cut squid rings, perfect for calamari.',
     icon: 'fas fa-ring', 
     certification: 'ISO 22000',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Fresh Tuna Steak',
@@ -109,7 +116,8 @@ const products = [
     description: 'Thick, meaty tuna steaks, great for grilling or searing.',
     icon: 'fas fa-fish',
     certification: 'MSC Certified',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Mussels',
@@ -119,7 +127,8 @@ const products = [
     description: 'Fresh mussels, cleaned and ready for steaming.',
     icon: 'fas fa-venus-mars',
     certification: 'HACCP Certified',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'King Prawns',
@@ -129,7 +138,8 @@ const products = [
     description: 'Large, juicy king prawns, excellent for pasta or stir-fries.',
     icon: 'fas fa-shrimp',
     certification: 'ASC Certified',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   },
   {
     name: 'Pomfret',
@@ -139,7 +149,8 @@ const products = [
     description: 'Whole pomfret fish, prized for its delicate flavor and texture.',
     icon: 'fas fa-fish',
     certification: 'ISO 22000',
-    inStock: true
+    inStock: true,
+    stockQuantity: 10
   }
 ];
 

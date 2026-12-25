@@ -275,7 +275,11 @@ export default function HomePage({ user, products }) {
           <p className="text-center text-ink-600 mb-12 max-w-2xl mx-auto">Sustainably sourced seafood, delivered fresh to your doorstep.</p>
 
           {products.length === 0 && (
-            <p className="text-center text-ink-600 mb-12">Our catalog is being updated — please check back soon.</p>
+            <div className="max-w-xl mx-auto rounded-2xl border border-ink-900/10 bg-ink-50 p-10 text-center">
+              <Fish size={32} className="mx-auto text-ink-400" />
+              <p className="mt-3 font-medium text-ink-900">No products available right now</p>
+              <p className="mt-1 text-sm text-ink-600">Our catalog is being updated — please check back soon.</p>
+            </div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
